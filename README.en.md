@@ -16,33 +16,53 @@
 
 ## CLI quick start
 
-R0Browser CLI runs independently of the desktop app. Each profile keeps its own cookies, site data and browser settings on your computer. Start a profile in a terminal and continue in Manager or a script.
+Use the standalone CLI on **Windows x64 or Linux x86_64**. Each profile keeps its cookies, site data and browser settings on your computer. Start a profile in a terminal and continue in Manager or a script.
 
-With the CLI installed, run the commands below. First launch requires an internet connection, sign-in, a valid entitlement and the matching browser engine. The CLI asks before creating your first profile and using a plan slot.
+[Windows setup](CLI.md#windows) · [Linux setup](CLI.md#linux) · [First run](CLI.md#first-run) · [CLI reference](CLI.md#command-reference)
+
+<details>
+<summary><strong>Windows · PowerShell</strong></summary>
+
+Install Git, CPython 3.11 x64, Visual Studio C++ desktop build tools and the Windows SDK. You can also [run from source without a compiler](CLI.md#windows).
+
+```powershell
+git clone https://github.com/r0ysue/r0browser.git
+Set-Location .\r0browser
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+$env:Path = (Resolve-Path .\.venv\Scripts).Path + ";" + $env:Path
+r0browser --version
+r0browser doctor --json
+```
+
+</details>
+
+<details>
+<summary><strong>Linux · Bash</strong></summary>
+
+On Ubuntu x86_64, install Git, Python 3.11 or later with venv and matching Python development headers, and GCC. Installation was tested on Ubuntu 24.04 with Python 3.12 under WSL 2. You can also [run from source without a compiler](CLI.md#linux).
+
+```bash
+git clone https://github.com/r0ysue/r0browser.git
+cd r0browser
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+r0browser --version
+r0browser doctor --json
+```
+
+</details>
+
+When the offline check reports `"ok": true`, sign in and prepare the browser engine. Launching requires a connection and an active plan. The CLI asks before creating your first profile and using a plan slot.
 
 ```sh
 r0browser init
-r0browser open
 r0browser list
+r0browser open
 ```
 
-`init` checks your sign-in and prepares the engine. If you already have multiple profiles, run `list` first, then `r0browser open ID` with the profile ID you want. [CLI command guide](CLI.md)
-
-<details>
-<summary><strong>Run the CLI from source with Python 3.11</strong></summary>
-
-On Windows x64, open PowerShell at the repository root. The first setup downloads Python dependencies. The `-SkipFrontend` flag skips the desktop build, so you can run the CLI without Node.js.
-
-```powershell
-.\setup-manager.ps1 -SkipFrontend
-$env:PYTHONPATH = (Resolve-Path .\packages\python).Path
-$python = '.\.venv311\Scripts\python.exe'
-& $python -m r0browser doctor --json
-```
-
-Look for `"ok": true`. This offline check looks for the runtime and Playwright without signing in. In the same terminal, replace `r0browser` with `& $python -m r0browser` in each command. For example, run `& $python -m r0browser init`.
-
-</details>
+If you have several profiles, use `r0browser open ID`. On a server without a desktop, use `r0browser open ID --headless` on a stopped profile. Close it with `r0browser stop ID --wait`.
 
 ### Fingerprint results
 
@@ -75,7 +95,7 @@ This comparison covers one machine. Third-party scores vary with the environment
 
 [Download Manager](https://www.r0browser.com/download) · [User guide (中文)](https://www.r0browser.com/docs) · [Run from source](#run-manager-from-source) · [Manager MIT license](manager/LICENSE)
 
-The CLI and Manager see the same profiles when they use the same data directory. Manager's source scripts use a separate directory by default. See the [source setup instructions](#read-open-tabs-with-python) to match the paths.
+The CLI and Manager see the same profiles when they use the same data directory. Manager's source scripts use a separate directory by default. See [data directory settings](CLI.md#troubleshooting) to match the paths.
 
 ![R0Browser Manager with sample data. The Buyer and Seller profiles are running in Store QA. Registration is stopped.](docs/assets/manager-en.png)
 
@@ -103,7 +123,7 @@ The tool also returns tags, notes and start URLs to your AI client. Use a truste
 
 Open an order in the Buyer profile. You can read the title of that tab without opening another window.
 
-You'll need the CLI and Python SDK. If you only have Manager or the standalone CLI, use the source instructions below or a Python environment with the R0Browser wheel installed.
+Use the Python interpreter from the virtual environment you set up on [Windows](CLI.md#windows) or [Linux](CLI.md#linux). If you run directly from source, keep `PYTHONPATH` set in the same terminal.
 
 With the CLI installed, run the following commands. Replace `ID` with the ID of a running profile. The CLI and Manager must use the same data directory.
 
@@ -129,7 +149,7 @@ with connect(cdp_url=url) as browser:
 <details>
 <summary>Run the CLI and Python SDK from a Windows checkout</summary>
 
-Run [the setup script](#run-manager-from-source) once, then open a fresh PowerShell window at the repository root. Save the Python snippet as `tabs.py`.
+Follow the [Windows source instructions](CLI.md#windows-source-alternative) once. Open PowerShell at the repository root and save the Python snippet as `tabs.py`.
 
 **Installed Manager** uses the default per-user directories. **Source Manager** uses the two paths shown in comments. Uncomment both lines only for the source build, or match your custom paths. Replace `ID` with the profile ID shown by `list`.
 
@@ -137,7 +157,7 @@ Run [the setup script](#run-manager-from-source) once, then open a fresh PowerSh
 $env:PYTHONPATH = (Resolve-Path .\packages\python).Path
 # $env:CLEARCOTE_MANAGER_DATA = Join-Path $PWD '.runtime\manager'
 # $env:R0_BROWSER_KERNELS_DIR = Join-Path $PWD '.runtime\kernels'
-$python = '.\.venv311\Scripts\python.exe'
+$python = '.\.venv-src\Scripts\python.exe'
 & $python -m r0browser doctor --json
 & $python -m r0browser list
 & $python -m r0browser env show ID --cdp

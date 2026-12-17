@@ -1,49 +1,161 @@
 # R0Browser CLI and Python SDK
 
-Manage local browser profiles from PowerShell, Python or a local MCP client.
-A profile keeps its own sign-in sessions on this computer. R0Browser Manager and
-the CLI use the same account and plan.
+[简体中文](https://github.com/r0ysue/r0browser/blob/main/docs/cli.zh-CN.md) · [Windows](#windows) · [Linux](#linux) · [First run](#first-run) · [Command reference](#command-reference)
 
-## Windows x64 quick start
+Use the CLI to manage local browser profiles and the Python SDK to work with their tabs. Both run without the desktop Manager. Each profile keeps its own cookies, site data and settings on this computer.
 
-You can [run the CLI from source with Python 3.11](https://github.com/r0ysue/r0browser/blob/main/README.en.md#cli-quick-start).
-If you have the Windows x64 CLI installer (EXE), verify its SHA-256,
-run Setup, then open a **new** PowerShell window. Setup
-adds the CLI to your user PATH. No Python or desktop Manager is required.
+**Choose one setup path.** The standard installation builds native extension modules and installs the `r0browser` command in a virtual environment. The source alternative runs directly from the checkout. Both need access to Python dependencies on first install. Neither requires Node.js or a browser engine for the offline check.
+
+## Windows
+
+Tested on Windows x64 with CPython 3.11. Install Git, Python 3.11 x64 with the Python launcher, Visual Studio Build Tools with **Desktop development with C++**, and the Windows SDK. In PowerShell, run:
 
 ```powershell
+git clone https://github.com/r0ysue/r0browser.git
+Set-Location .\r0browser
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+$env:Path = (Resolve-Path .\.venv\Scripts).Path + ";" + $env:Path
+r0browser --version
+r0browser doctor --json
+```
+
+In a new terminal, return to the checkout and repeat the `$env:Path` line, or call `.\.venv\Scripts\r0browser.exe` directly.
+
+### Windows source alternative
+
+With Git and CPython 3.11, you can skip the C++ toolchain. Start in a fresh directory or skip the first two lines if you are already in the checkout.
+
+```powershell
+git clone https://github.com/r0ysue/r0browser.git
+Set-Location .\r0browser
+py -3.11 -m venv .venv-src
+.\.venv-src\Scripts\python.exe -m pip install -r .\manager\requirements.txt
+$env:PYTHONPATH = "$PWD;$PWD\packages\python"
+.\.venv-src\Scripts\python.exe -m r0browser doctor --json
+```
+
+For the rest of this guide, replace `r0browser` with `.\.venv-src\Scripts\python.exe -m r0browser`. Repeat the `PYTHONPATH` line when you reopen PowerShell.
+
+### Existing Windows packages
+
+If you already have a standalone Windows CLI installer, check its SHA-256 against the publisher's checksum, install it and open a new PowerShell window. For a portable CLI ZIP, extract the whole archive, keep `_internal` beside the executable and use `.\r0browser.exe` in the extracted directory. Both packages download the browser engine separately. Continue with [First run](#first-run).
+
+## Linux
+
+Tested on Ubuntu 24.04 x86_64 with CPython 3.12. Use Python 3.11 or later with venv, matching development headers and GCC. On Ubuntu 24.04, install missing prerequisites with `sudo apt install git python3-venv python3-dev build-essential`. Run the following as your regular user in Bash.
+
+```bash
+git clone https://github.com/r0ysue/r0browser.git
+cd r0browser
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+r0browser --version
+r0browser doctor --json
+```
+
+Repeat `source .venv/bin/activate` from the checkout in each new shell.
+
+### Linux source alternative
+
+With Git, Python 3.11 or later and venv, you can skip GCC and the Python development headers. Skip the first two lines if you are already in the checkout.
+
+```bash
+git clone https://github.com/r0ysue/r0browser.git
+cd r0browser
+python3 -m venv .venv-src
+source .venv-src/bin/activate
+python -m pip install -r manager/requirements.txt
+export PYTHONPATH="$PWD:$PWD/packages/python"
+python -m r0browser doctor --json
+```
+
+Use `python -m r0browser` in place of `r0browser` below. Repeat the activation and `export` lines in each new shell.
+
+## First run
+
+**No account needed for the offline check.** An `"ok": true` result from `doctor --json` means Python can locate the runtime and Playwright modules. It does not verify a login, install a browser or launch one.
+
+When you are ready to launch a profile, connect to the internet and sign in with an active plan.
+
+```sh
 r0browser init
+r0browser list
 r0browser open
 ```
 
-`init` checks your Manager login and current kernel. On a new computer,
-choose email sign-in, browser approval or registration. Browser approval
-requires a matching website and API. Use the code within two minutes, once,
-and only in the local terminal. You can also run `r0browser login --browser`.
-If the site lacks this option, use `r0browser login` with email.
+1. `init` checks for an existing Manager sign-in, offers sign-in or registration if needed, and downloads the browser engine if missing. This download is separate from the Python package.
+2. `list` shows your local profiles. On the first `open`, the CLI asks before creating a profile that takes a plan slot.
+3. With multiple profiles, replace `ID` below with a running or stopped profile's ID from `list`. Closing a profile preserves its data.
 
-The first `open` asks before creating a profile that uses a plan slot.
-If you have several profiles, run `r0browser list` and then `r0browser open ID`.
-Use `r0browser logout` to sign out of the shared account.
-
-For a portable installation, extract the **entire** ZIP. Keep `_internal` next
-to the executable. Run the commands from the extracted folder, replacing
-`r0browser` with `.\r0browser.exe`. Both builds download the browser engine separately.
-
-## Python
-
-Choose a binary wheel for your CPython version and operating system. For the
-Windows x64 CPython 3.11 download run the following in the download folder.
-
-```powershell
-py -3.11 -m pip install .\r0browser-0.3.0-cp311-cp311-win_amd64.whl
-py -3.11 -m r0browser init
+```sh
+r0browser open ID
+r0browser stop ID --wait
 ```
 
-Once the package is on your package index, `python -m pip install r0browser`
-selects the matching wheel. `python -m r0browser` works when the Python Scripts
-directory is outside PATH. Sign in before running a script. A first browser
-launch requires an internet connection and valid authorization.
+On a server without a graphical desktop, use `r0browser open --headless` for the first launch or `r0browser open ID --headless` for a stopped profile. A URL or `--headless` passed to `open` applies to that launch only.
+
+### Sign-in options
+
+Use `r0browser login` for email sign-in. If your deployment supports browser approval, `r0browser login --browser` accepts a one-time code in the local terminal. For unattended sign-in, pass `--email` and inject `R0_ACCOUNT_PASSWORD` from a secret store. Keep passwords and tokens out of command history and logs. `logout` also signs Manager out when it shares the same data directory.
+
+## Command reference
+
+Use `r0browser --help` to list commands and `r0browser env create --help` to inspect a particular action. Replace placeholders such as `ID` and `ASSET_ID` before running a command.
+
+| Task | Commands and effects |
+| --- | --- |
+| Check the installation | `doctor` runs offline. `doctor --full` checks the account, storage, engine and online catalog. `doctor --fix` can install a replacement engine after confirmation. |
+| Inspect local state | `info --quick` reads saved sign-in state. `info` (also `status`) checks the account. `log list` shows recent local activity. |
+| Manage profiles | `list --json`, `env show ID`, `env create --name "Project" --headless`, `open ID`, `stop ID --wait`. Creating, copying or importing profiles can use plan slots. |
+| Launch a URL | `open https://example.com --profile "Project" --headless` accepts a unique name or ID. Stop a running profile before changing launch options. |
+| Organize profiles | `group list` and `proxy list` show saved entries. `proxy check` can send traffic through a configured proxy. |
+| Manage engines | `install` selects the recommended stable engine. `update` selects the newest stable engine. `install --version X.Y.Z.W` requests a specific version. `install --print-path` prints the executable path. |
+| Inspect downloads | `kernel list` and `kernel check` query the release catalog. `kernel download ASSET_ID` waits for the download and installation to finish. `client status` refers to the desktop application. |
+| Inspect disk usage | `cache size` and `cache list` inspect storage. Preview with `cache clean --dry-run`. `cache clean` deletes eligible downloads and keeps installed engines and profiles. |
+| Check a subscription | `account info`, `billing status` and `expansion list` query your account. Order and checkout actions can create real orders or initiate payment. |
+
+### Check a running profile
+
+```sh
+r0browser env check ID --json --output-dir ./reports
+```
+
+Use a dedicated test profile. This command navigates an existing tab to BrowserScan and LeakDig, reports page readings and site results, and attempts to save screenshots. The default wait budget is 300 seconds per site. Site results may be incomplete or unavailable. A successful command alone does not mean the sites reported a particular score. Redact IP addresses and other personal information before sharing reports or screenshots.
+
+### Local MCP clients
+
+```sh
+r0browser mcp tools
+r0browser mcp config --json
+```
+
+If Manager is running, use its MCP endpoint. Otherwise, start `r0browser serve --port 0` and leave it running. In a second terminal using the same data directory, run `r0browser mcp config --port PORT --json` with the port printed by the server. Use that same port for session commands. Press Ctrl+C in the server terminal to stop it.
+
+The default JSON configuration omits the token. Explicit client exports such as `--format codex` and `--show-token` reveal it. Keep them private. Even read-only tools such as `profile_list` can return profile notes, tags and URLs.
+
+### Scripting
+
+`--json` writes results to stdout and errors to stderr. Check the exit status as well as the output. A failed `doctor` check still prints its report to stdout. Exit codes are 0 for success, 1 for runtime failures, 2 for usage errors and 130 for interruption. Select `--lang en` or `--lang zh`, or set `R0_LANG`. Terminal output is UTF-8.
+
+## Python SDK
+
+Use the same Python environment as the CLI. A standalone CLI executable alone does not install the Python package. To read titles from an existing profile, run `r0browser env show ID --cdp`. Paste its local debugging URL when prompted. Keep the URL private because it grants control of the browser.
+
+```python
+from r0browser import connect
+
+url = input("CDP URL: ").strip()
+if not url:
+    raise SystemExit("Enter the CDP URL of a running profile")
+
+with connect(cdp_url=url) as browser:
+    for page in browser.context().pages:
+        print(page.title())
+```
+
+To launch a separate browser after sign-in and engine setup, use `launch`. If `R0BROWSER_CDP_URL` is set, the SDK will connect to that browser instead.
 
 ```python
 from r0browser import launch
@@ -54,44 +166,9 @@ with launch() as browser:
     print(page.title())
 ```
 
-## Profiles and automation
+## Troubleshooting
 
-```powershell
-r0browser env create --name "Project" --headless
-r0browser list --json
-r0browser open https://example.com --profile "Project" --headless
-r0browser stop ID --wait
-r0browser info
-r0browser mcp tools
-```
-
-Replace ID with the ID of your profile. Closing the browser keeps the
-profile. Use `r0browser serve` to start a local HTTP and MCP server. If
-Manager is already open, use its MCP endpoint. Run session commands in a
-second terminal against the same service and port. Keep the MCP token private.
-JSON configuration hides credentials by default. Only use `--show-token` or
-the explicit client exports such as `--format codex` in a trusted terminal.
-
-- `open` accepts a profile ID or unique name. A URL and `--headless` apply to one launch. Stop a running profile before changing those options.
-- `doctor` checks dependencies offline. `doctor --full` also checks storage, the release catalog and account. `doctor --fix` offers to repair the default kernel. A failed check returns a report on stdout and exits with 1.
-- `info` shows the default kernel, the SDK path and account status. `info --quick` uses saved login state without contacting the account service.
-- `cache size` and `cache list` inspect disk usage. Preview with `cache clean --dry-run` before running `cache clean`. Installed kernels and profiles are preserved.
-- `install` selects the recommended stable kernel. `update` selects the newest stable kernel. To pin a version, use `install --version X.Y.Z.W`.
-- `kernel download ASSET_ID` waits for completion. The existing `--wait` option still works.
-- `install --print-path` prints just the executable path. SDKs prefer an explicit path or version, then the Manager selection and then the newest usable installation.
-- `--json` writes results to stdout and errors to stderr. Failures include `code`, `error` and `exit_code`. Exit codes are 0 for success, 1 for runtime errors, 2 for usage errors and 130 for interruption.
-- Choose `--lang en` or `--lang zh`, or set `R0_LANG`. Terminal output is UTF-8.
-- For unattended login pass `--email` and inject `R0_ACCOUNT_PASSWORD` from your secret store. Do not commit passwords or tokens.
-
-## 中文快速入门
-
-Windows x64 用户可以[用 Python 3.11 从源码运行 CLI](https://github.com/r0ysue/r0browser#cli-快速上手)。
-如果已有 CLI 安装器（EXE），核对 SHA-256 并安装后，重新打开 PowerShell，运行 `r0browser init`，再运行 `r0browser open`。
-初始化会复用管理器的登录状态和内核，也可选择邮箱登录、浏览器授权或注册。网页授权码仅可使用一次，须在两分钟内粘贴到本机终端。
-用 `info --quick` 快速查看本机状态，用 `doctor --full` 联网诊断，用 `cache clean --dry-run` 预览可释放的空间。
-也可完整解压 ZIP，在解压目录把命令中的 `r0browser` 换成 `.\r0browser.exe`。
-首次创建环境会占用一个实例名额，命令会先询问。
-已有多个环境时，用 `list` 查询编号，再用 `open ID` 启动。
-使用 `--lang zh` 或设置 `$env:R0_LANG="zh"` 可切换到中文。
-
-[Fingerprint checks](https://github.com/r0ysue/r0browser/blob/main/README.en.md#fingerprint-results) · [Manager guide](https://www.r0browser.com/docs)
+- **Command not found.** Reopen the virtual environment or use its Python interpreter with `-m r0browser`. For a source checkout, set `PYTHONPATH` from the repository root as shown above.
+- **Compilation failed.** Check that the development headers and compiler match your Python installation, or use the source alternative in a fresh virtual environment.
+- **Manager shows profiles but the CLI list is empty.** The installed desktop app and CLI normally share a user directory. The source Manager scripts use `.runtime/manager` and `.runtime/kernels` in the checkout. Set `CLEARCOTE_MANAGER_DATA` and `R0_BROWSER_KERNELS_DIR` to those absolute paths in the CLI terminal only when using that source Manager. On Linux the default data directory is `$XDG_DATA_HOME/r0browser` or `~/.local/share/r0browser`, with engines under `cwd_global`.
+- **No CDP URL.** Start the profile and wait until it is running. The Manager HTTP port (19740 by default) is separate from the browser debugging endpoint.

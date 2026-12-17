@@ -16,33 +16,53 @@
 
 ## CLI 快速上手
 
-R0Browser CLI 可独立运行。每个环境单独保存 Cookie、网站数据和浏览器配置。你可以从终端启动环境，再用桌面管理器或脚本继续操作。
+**Windows x64 和 Linux x86_64** 都可以独立使用 CLI。每个环境单独保存 Cookie、网站数据和浏览器配置。用终端启动后，可以在管理器或脚本里继续操作。
 
-已安装 CLI 时，在终端运行以下命令。首次启动需要联网登录、有效授权和对应内核。创建首个环境会占用一个实例名额，CLI 会先询问。
+[Windows 安装](docs/cli.zh-CN.md#windows) · [Linux 安装](docs/cli.zh-CN.md#linux) · [虚拟机测试](docs/cli-linux-vm.zh-CN.md) · [首次运行](docs/cli.zh-CN.md#首次运行) · [命令速查](docs/cli.zh-CN.md#命令速查)
+
+<details>
+<summary><strong>Windows · PowerShell 快速安装</strong></summary>
+
+准备 Git、CPython 3.11 x64、Visual Studio C++ 桌面开发工具和 Windows SDK。没有 C++ 工具链时可选[直接运行源码](docs/cli.zh-CN.md#windows)。
+
+```powershell
+git clone https://github.com/r0ysue/r0browser.git
+Set-Location .\r0browser
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+$env:Path = (Resolve-Path .\.venv\Scripts).Path + ";" + $env:Path
+r0browser --version
+r0browser doctor --json
+```
+
+</details>
+
+<details>
+<summary><strong>Linux · Bash 快速安装</strong></summary>
+
+在 Ubuntu x86_64 上准备 Git、Python 3.11 或更高版本、venv、对应 Python 开发头文件和 GCC。已在 WSL 2 的 Ubuntu 24.04、Python 3.12 上验证安装。没有编译器时可选[直接运行源码](docs/cli.zh-CN.md#linux)。
+
+```bash
+git clone https://github.com/r0ysue/r0browser.git
+cd r0browser
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+r0browser --version
+r0browser doctor --json
+```
+
+</details>
+
+看到 `"ok": true` 后，运行以下命令登录并准备内核。启动需要联网和有效授权。首次创建环境会占用一个名额，CLI 会先询问。
 
 ```sh
 r0browser init
-r0browser open
 r0browser list
+r0browser open
 ```
 
-`init` 检查登录并准备内核。已有多个环境时，先用 `list` 查看编号，再用 `r0browser open ID` 启动。[CLI 指南](CLI.md)
-
-<details>
-<summary><strong>还没安装 CLI？用 Python 3.11 从源码运行</strong></summary>
-
-在 Windows x64 上，用 PowerShell 进入仓库根目录。首次安装需要访问 Python 依赖源。`-SkipFrontend` 会跳过桌面界面构建，无需 Node.js。
-
-```powershell
-.\setup-manager.ps1 -SkipFrontend
-$env:PYTHONPATH = (Resolve-Path .\packages\python).Path
-$python = '.\.venv311\Scripts\python.exe'
-& $python -m r0browser doctor --json
-```
-
-看到 `"ok": true` 表示本机运行时和 Playwright 已就绪。这一步可以离线检查，无需登录。接下来在同一窗口用 `& $python -m r0browser` 代替 `r0browser`，例如 `& $python -m r0browser init`。
-
-</details>
+已有多个环境时，用 `r0browser open ID` 指定编号。无桌面服务器用 `r0browser open ID --headless` 启动已停止的环境。完成后用 `r0browser stop ID --wait` 正常关闭。
 
 ### 浏览器指纹实测
 
@@ -75,7 +95,7 @@ r0browser env check ID
 
 [下载桌面版](https://www.r0browser.com/download) · [使用指南](https://www.r0browser.com/docs) · [从源码启动](#从源码运行管理器) · [管理器 MIT 许可](manager/LICENSE)
 
-CLI 和管理器使用同一数据目录时，可以操作同一批环境。通过源码脚本启动的管理器默认使用独立目录，详见[数据目录设置](docs/development.md#从源码使用-cli-和-python)。
+CLI 和管理器使用同一数据目录时，可以操作同一批环境。通过源码脚本启动的管理器默认使用独立目录，详见[两端的数据目录设置](docs/cli.zh-CN.md#首次运行)。
 
 ![R0Browser 管理器演示数据。商城验收组的买家和商家环境同时运行，新用户注册环境已停止。](docs/assets/manager-zh.png)
 
@@ -103,7 +123,7 @@ CLI 和管理器使用同一数据目录时，可以操作同一批环境。通�
 
 在「买家下单」里打开订单详情，试试让 Python 直接读出订单页标题。
 
-需要 CLI 和 Python SDK。只装了桌面版或独立 CLI 时，请先按[源码接入指南](docs/development.md#从源码使用-cli-和-python)准备 Python 环境，或使用已安装 R0Browser wheel 的解释器。
+按照 [Windows](docs/cli.zh-CN.md#windows) 或 [Linux](docs/cli.zh-CN.md#linux) 的步骤安装后，同一虚拟环境中的 Python 即可使用 SDK。直接运行源码时，请保留 `PYTHONPATH` 设置。
 
 确保 CLI 和管理器使用同一数据目录。先列出环境，再将 `ID` 换成运行中环境的编号。
 
