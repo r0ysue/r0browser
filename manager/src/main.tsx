@@ -35,6 +35,7 @@ import {
   Bot,
   MapPin,
   Cookie,
+  Bell,
 } from "lucide-react";
 import "./fonts.css";
 import "./style.css";
@@ -46,6 +47,8 @@ import CloudAccount from "./CloudAccount";
 import BillingCenter from "./BillingCenter";
 import LoginGate from "./LoginGate";
 import McpPanel from "./McpPanel";
+import TeamProfiles, { type Team } from "./TeamProfiles";
+import TeamInvitations, { useTeamInvitations } from "./TeamInvitations";
 import KernelManager from "./KernelManager";
 import ClientUpdater, { ClientUpdateNotice } from "./ClientUpdater";
 import ManagerShell from "./ManagerShell";
@@ -245,6 +248,7 @@ const COOKIE_FORMAT = `[
     ]`;
 const nav = [
   { name: "浏览器环境", icon: Monitor },
+  { name: "团队环境", icon: Layers },
   { name: "代理管理", icon: Network },
   { name: "分组管理", icon: Folder },
   { name: "运行日志", icon: ScrollText },
@@ -372,14 +376,14 @@ function errorAction(text: string): ToastAction | undefined {
     return "kernels";
   return undefined;
 }
-async function api(path: string, body?: unknown) {
+async function api(path: string, body?: unknown, headers?: Record<string, string>) {
   const response = await fetch(
     "/api/" + path,
     body === undefined
-      ? {}
+      ? { headers }
       : {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
           body: JSON.stringify(body),
         },
   );
@@ -401,13 +405,16 @@ async function startProfile(
 }
 function App({
   user,
+  origin,
   onSessionChange,
   connectionNotice,
 }: {
   user: {
+    id: string;
     name: string;
     email: string;
   };
+  origin: string;
   onSessionChange: () => void;
   connectionNotice: React.ReactNode;
 }) {
@@ -435,6 +442,40 @@ function App({
   });
   const [locating, setLocating] = useState(false);
   const [page, setPage] = useState("浏览器环境");
+  const [teamWorkspace, setTeamWorkspace] = useState<{ enabled: boolean; teams: Team[] }>({
+    enabled: false,
+    teams: [],
+  });
+  const [teamWorkspaceRevision, setTeamWorkspaceRevision] = useState(0);
+  const [inviteTeam, setInviteTeam] = useState("");
+  const teamInboxEnabled = teamWorkspace.enabled && !!user.id && !!origin;
+  const teamInvitations = useTeamInvitations(
+    api,
+    teamInboxEnabled,
+    { id: user.id, origin },
+    () => setTeamWorkspaceRevision((revision) => revision + 1),
+  );
+  const showMessages = teamInboxEnabled && teamInvitations.inbox?.enabled !== false;
+  const pendingInvitations = teamInvitations.inbox?.invitations.length ?? 0;
+  useEffect(() => {
+    if (page === "消息通知" && !showMessages) setPage("个人中心");
+  }, [page, showMessages]);
+  function openMessages() {
+    setPage("消息通知");
+    void teamInvitations.refresh();
+  }
+  useEffect(() => {
+    if (!user.id || !origin) return;
+    let current = true;
+    api("team-workspaces")
+      .then((result) => {
+        if (current) setTeamWorkspace(result);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [teamWorkspaceRevision, user.email, user.id, origin]);
   const [focusKernelProgress, setFocusKernelProgress] = useState(false);
   const [launchKernelJobIds, setLaunchKernelJobIds] = useState<string[]>([]);
   const [focusClientUpdate, setFocusClientUpdate] = useState(false);
@@ -1395,7 +1436,7 @@ function App({
 
         <div className="nav-caption">{tr("工作空间")}</div>
         <nav>
-          {nav.map(({ name, icon: Icon }) => (
+          {nav.filter(({ name }) => name !== "团队环境" || teamWorkspace.enabled).map(({ name, icon: Icon }) => (
             <button
               key={name}
               className={page === name ? "nav-item chosen" : "nav-item"}
@@ -1439,7 +1480,7 @@ function App({
       <main>
         <header className="topbar">
           <div>
-            {tr("工作空间")}
+            {tr(page === "消息通知" ? "个人中心" : "工作空间")}
             <span>/</span> <strong>{tr(page)}</strong>
           </div>
           <div className="top-right">
@@ -1460,7 +1501,11 @@ function App({
               <button
                 className="account-trigger"
                 ref={accountButton}
-                aria-label={tr("用户菜单")}
+                aria-label={
+                  showMessages && pendingInvitations
+                    ? tr("用户菜单，{0} 条待处理消息", pendingInvitations)
+                    : tr("用户菜单")
+                }
                 aria-expanded={accountOpen}
                 aria-controls="account-dropdown-panel"
                 onClick={() => setAccountOpen(!accountOpen)}
@@ -1469,6 +1514,9 @@ function App({
                   {(user.name || user.email).slice(0, 1).toUpperCase()}
                 </span>
                 <span className="account-user-name">{user.name || user.email}</span>
+                {showMessages && pendingInvitations > 0 && (
+                  <span className="team-inbox__count" aria-hidden="true">{pendingInvitations}</span>
+                )}
                 <ChevronDown size={15} />
               </button>
               {accountOpen && (
@@ -1487,6 +1535,21 @@ function App({
                     <Globe2 size={16} />
                     {tr("个人中心")}
                   </button>
+                  {showMessages && (
+                    <button
+                      onClick={() => {
+                        openMessages();
+                        setAccountOpen(false);
+                        accountButton.current?.focus();
+                      }}
+                    >
+                      <Bell size={16} aria-hidden="true" />
+                      {tr("消息通知")}
+                      {pendingInvitations > 0 && (
+                        <span className="team-inbox__count">{pendingInvitations}</span>
+                      )}
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setAccountOpen(false);
@@ -1506,24 +1569,28 @@ function App({
           {connectionNotice}
           <div className="heading">
             <div>
-              <div className="eyebrow">YOUR BROWSERS, IN ONE PLACE</div>
+              {page !== "团队环境" && page !== "消息通知" && (
+                <div className="eyebrow">YOUR BROWSERS, IN ONE PLACE</div>
+              )}
               <h1>
                 {tr(page)}
                 <span className="heading-dot">.</span>
               </h1>
-              <p>
-                {page === "浏览器环境"
-                  ? tr("让每个工作环境独立、有序，随时准备就绪。")
-                  : page === "代理管理"
-                    ? tr("查看环境使用的代理连接，集中维护网络配置。")
-                    : page === "分组管理"
-                      ? tr("按用途组织环境，让日常切换更轻松。")
-                      : page === "运行日志"
-                        ? tr("查看环境的创建、启动、关闭与异常记录。")
-                        : page === "AI MCP"
-                          ? tr("让 AI 安全调用本机浏览器环境与页面操作。")
-                          : tr("本地运行，数据由你掌握。")}
-              </p>
+              {page !== "团队环境" && page !== "消息通知" && (
+                <p>
+                  {page === "浏览器环境"
+                    ? tr("让每个工作环境独立、有序，随时准备就绪。")
+                    : page === "代理管理"
+                      ? tr("查看环境使用的代理连接，集中维护网络配置。")
+                      : page === "分组管理"
+                        ? tr("按用途组织环境，让日常切换更轻松。")
+                        : page === "运行日志"
+                          ? tr("查看环境的创建、启动、关闭与异常记录。")
+                          : page === "AI MCP"
+                            ? tr("让 AI 安全调用本机浏览器环境与页面操作。")
+                            : tr("本地运行，数据由你掌握。")}
+                </p>
+              )}
             </div>
             {page === "浏览器环境" && (
               <button className="primary" onClick={() => edit()}>
@@ -1556,6 +1623,14 @@ function App({
               <button className="primary" onClick={() => setGroupForm({ name: "" })}>
                 <Plus size={18} />
                 {tr("创建分组")}
+              </button>
+            )}
+            {page === "个人中心" && showMessages && (
+              <button className="secondary" type="button" onClick={openMessages}>
+                <Bell size={16} aria-hidden="true" /> {tr("消息通知")}
+                {pendingInvitations > 0 && (
+                  <span className="team-inbox__count">{pendingInvitations}</span>
+                )}
               </button>
             )}
           </div>
@@ -2164,10 +2239,22 @@ function App({
             </section>
           )}
 
+          {page === "团队环境" && teamWorkspace.enabled && (
+            <TeamProfiles api={api} teams={teamWorkspace.teams} initialTeamId={inviteTeam} />
+          )}
           {page === "AI MCP" && <McpPanel onNotify={notify} />}
 
           {page === "费用中心" && <BillingCenter />}
           {page === "个人中心" && <CloudAccount onSessionChange={onSessionChange} />}
+          {page === "消息通知" && showMessages && (
+            <TeamInvitations
+              messages={teamInvitations}
+              onOpenTeam={(teamId) => {
+                setInviteTeam(teamId);
+                setPage("团队环境");
+              }}
+            />
+          )}
 
           {page === "设置" && (
             <section className="panel settings-panel">
@@ -3353,8 +3440,14 @@ initializeLanguage().then(() =>
   createRoot(document.getElementById("root")!).render(
     <ManagerShell>
       <LoginGate>
-        {(user, onSessionChange, connectionNotice) => (
-          <App user={user} onSessionChange={onSessionChange} connectionNotice={connectionNotice} />
+        {(user, onSessionChange, connectionNotice, origin) => (
+          <App
+            key={`${origin}/${user.id || user.email}`}
+            user={user}
+            origin={origin}
+            onSessionChange={onSessionChange}
+            connectionNotice={connectionNotice}
+          />
         )}
       </LoginGate>
     </ManagerShell>,

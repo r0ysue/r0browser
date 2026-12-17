@@ -39,6 +39,7 @@ from urllib.parse import urlparse
 from urllib import request as urlrequest
 from zoneinfo import ZoneInfo
 from cloud import CloudAccount
+import team_profiles
 from cdp_channel import BrowserChannel, DevToolsChannelError
 from kernel_manager import KernelManager
 from kernel_launch import kernel_launch_command, wait_for_cdp_endpoint
@@ -64,6 +65,7 @@ from platform_compat import (
     DATA_OVERRIDE,
     HOST_TEMPLATE_PLATFORM,
     KERNEL_INSTALL_ROOT,
+    KERNEL_PLATFORM_ID,
     RELEASE_DEVTOOLS_SESSION,
     ROAMING_DATA,
     ProcessFileLock,
@@ -5664,6 +5666,182 @@ async def worker(pid):
         )
 
 
+TEAM_WORKERS = {}
+
+
+def require_team_invitation_account(account_id, origin):
+    if not account_id or origin != cloud.origin or account_id != cloud.authenticated('me')['id']:
+        raise ValueError('登录账号已切换，请刷新消息。')
+
+
+def team_member_directory():
+    account = cloud.authenticated('me')
+    return team_profiles.member_directory(DATA, cloud.origin, account['id'])
+
+
+def register_team_device(team_id):
+    state = cloud.load()
+    device = cloud.authenticated(
+        f'teams/{team_id}/devices/register',
+        {
+            'installation_id': state['installation_id'],
+            'name': platform.node()[:100] or 'R0Browser',
+            'platform': KERNEL_PLATFORM_ID,
+        },
+    )
+    device_id = device.get('device_id')
+    if not device_id:
+        raise ValueError('团队设备注册失败，请刷新登录后重试')
+    return team_profiles.canonical_uuid(device_id)
+
+
+def team_publish_sources():
+    cloud_profiles = cloud.authenticated('client/profiles')['profiles']
+    profile_ids = {uuid.UUID(str(item['id'])).hex for item in cloud_profiles}
+    with db() as connection:
+        return [
+            {'id': item['id'], 'name': json.loads(item['config']).get('name', '')}
+            for item in connection.execute('SELECT id,config FROM profiles ORDER BY created DESC')
+            if item['id'] in profile_ids
+        ]
+
+
+def reap_team_workers():
+    for (path, profile), process in tuple(TEAM_WORKERS.items()):
+        if process.poll() is not None:
+            team_profiles.fail_runtime(path, profile)
+            del TEAM_WORKERS[path, profile]
+
+
+def team_workspace_details(team_id):
+    reap_team_workers()
+    path = team_profiles.runtime_directory(team_member_directory(), team_id)
+    groups = cloud.authenticated(f'teams/{team_id}/groups')
+    profiles = cloud.authenticated(f'teams/{team_id}/profiles')
+    local_profiles = []
+    for item in profiles:
+        status = team_profiles.runtime_status(
+            path, uuid.UUID(str(item['id'])).hex, HEARTBEAT_STOP_STALE_SECONDS
+        )
+        local_profiles.append({
+            'id': item['id'],
+            'group_id': item['group_id'],
+            'name': item['name'],
+            'revision': item['revision'],
+            'status': status,
+            'error': '浏览器未能正常运行，请检查本机内核和启动授权。' if status == 'error' else '',
+        })
+    return {
+        'groups': [{'id': item['id'], 'name': item['name']} for item in groups],
+        'profiles': local_profiles,
+    }
+
+
+def publish_team_profile(team_id, body):
+    source = team_profiles.canonical_uuid(body.get('source_profile_id'))
+    local = row(uuid.UUID(source).hex)
+    config = json.loads(local['config'])
+    allowed = team_profiles.portable_configuration({**config, 'platform': KERNEL_PLATFORM_ID})
+    response = cloud.authenticated(
+        f'teams/{team_id}/profiles',
+        {
+            'source_profile_id': source,
+            'group_id': team_profiles.canonical_uuid(body.get('group_id')),
+            'device_id': register_team_device(team_id),
+            'name': str(config.get('name', '')),
+            'request_id': team_profiles.canonical_uuid(body.get('request_id')),
+            'configuration': allowed,
+        },
+    )
+    return {'id': response['id']}
+
+
+def start_team_profile(team_id, profile_id):
+    path = team_profiles.runtime_directory(team_member_directory(), team_id)
+    pid = uuid.UUID(profile_id).hex
+    reap_team_workers()
+    if team_profiles.runtime_status(path, pid, HEARTBEAT_STOP_STALE_SECONDS) in ACTIVE:
+        raise ValueError('此团队环境已在当前设备运行')
+    launch_path = f'teams/{team_id}/profiles/{profile_id}'
+    metadata = cloud.authenticated(f'{launch_path}/launch-metadata')
+    if metadata.get('platform') != KERNEL_PLATFORM_ID:
+        raise ValueError('此团队环境不支持当前设备平台')
+    kernel_version = metadata.get('kernel_version')
+    if not kernel_version:
+        raise ValueError('团队环境缺少内核版本，请联系团队负责人')
+    kernels.resolve(kernel_version)
+    launch = cloud.authenticated(
+        f'{launch_path}/launch',
+        {'device_id': register_team_device(team_id)},
+    )
+    portable = team_profiles.portable_configuration(launch['configuration'])
+    if portable['platform'] != KERNEL_PLATFORM_ID:
+        raise ValueError('此团队环境不支持当前设备平台')
+    if portable['kernel_version'] != kernel_version:
+        kernels.resolve(portable['kernel_version'])
+    config = validate(
+        {
+            **portable,
+            'platform': team_profiles.TEAM_HOST_PLATFORMS[KERNEL_PLATFORM_ID],
+            'name': launch['name'],
+            'language_auto': False,
+        }
+    )
+    ticket = normalize_api_key(launch['api_key'])
+    if not ticket.startswith('r0k_team_'):
+        raise ValueError('团队环境启动授权无效')
+    team_profiles.prepare_runtime(
+        path, pid, config, HEARTBEAT_STOP_STALE_SECONDS, next_worker_id
+    )
+    try:
+        worker_command = (
+            [sys.executable, '--worker', pid]
+            if FROZEN
+            else [sys.executable, str(Path(__file__).resolve()), '--worker', pid]
+        )
+        # The team launch authorization lives only in the child process.
+        with open(path / 'kernel.log', 'ab') as log:
+            process = subprocess.Popen(
+                worker_command,
+                cwd=ROOT if FROZEN else path,
+                stdout=log,
+                stderr=log,
+                env=dict(
+                    os.environ,
+                    CLEARCOTE_MANAGER_DATA=str(path),
+                    R0_TEAM_WORKER='1',
+                    R0_API_BASE=cloud.origin,
+                    R0_API_KEY=ticket,
+                ),
+                **background_kwargs(),
+            )
+    except OSError as exc:
+        team_profiles.fail_runtime(path, pid)
+        raise ValueError('团队环境工作进程无法启动') from exc
+    TEAM_WORKERS[path, pid] = process
+    return {'ok': True}
+
+
+def close_team_profile(team_id, profile_id):
+    path = team_profiles.runtime_directory(team_member_directory(), team_id)
+    team_profiles.close_runtime(path, uuid.UUID(profile_id).hex)
+    return {'ok': True}
+
+
+def close_team_workers():
+    for (path, pid), process in TEAM_WORKERS.items():
+        if process.poll() is None:
+            team_profiles.close_runtime(path, pid)
+    deadline = time.monotonic() + 10
+    for process in TEAM_WORKERS.values():
+        if process.poll() is None:
+            try:
+                process.wait(timeout=max(0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired as exc:
+                raise ValueError('团队环境仍在关闭，请稍后再切换账号') from exc
+    TEAM_WORKERS.clear()
+
+
 class Handler(BaseHTTPRequestHandler):
     AUTH_OPERATIONS = {
         '/api/cloud/register': 'register',
@@ -5788,6 +5966,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({'error': str(exc)}, 400)
         if self.path == '/api/cloud/mode':
             return self.reply(cloud.mode_info())
+        if self.path == '/api/team-invitations':
+            try:
+                with cloud.lock:
+                    require_team_invitation_account(
+                        self.headers.get('X-R0-Account-Id'), self.headers.get('X-R0-Cloud-Origin')
+                    )
+                    return self.reply(cloud.authenticated('teams/invitations/inbox'))
+            except ValueError as exc:
+                return self.reply({'error': str(exc)}, getattr(exc, 'status', 400))
+        if self.path == '/api/team-workspaces' or self.path.startswith('/api/team-workspaces/'):
+            try:
+                with cloud.lock:
+                    if self.path == '/api/team-workspaces':
+                        return self.reply(cloud.authenticated('teams'))
+                    if self.path == '/api/team-workspaces/publish-sources':
+                        return self.reply(team_publish_sources())
+                    team_id = team_profiles.canonical_uuid(self.path.rsplit('/', 1)[1])
+                    return self.reply(team_workspace_details(team_id))
+            except (ValueError, KeyError) as exc:
+                return self.reply({'error': str(exc)}, 400)
         if self.path == '/api/cloud/info':
             try:
                 return self.reply(cloud.info())
@@ -5970,7 +6168,9 @@ class Handler(BaseHTTPRequestHandler):
                     for p in listing()['profiles']
                 ):
                     raise ValueError('请先关闭正在运行的浏览器环境，再切换服务模式')
-                return self.reply(cloud.set_mode(body.get('mode')))
+                with cloud.lock:
+                    close_team_workers()
+                    return self.reply(cloud.set_mode(body.get('mode')))
             if self.path in (
                 '/api/cloud/expansions/quote',
                 '/api/cloud/expansions/orders',
@@ -5985,7 +6185,9 @@ class Handler(BaseHTTPRequestHandler):
                     if operation == 'register':
                         result = cloud.register(body, self.headers.get('User-Agent'))
                     elif operation == 'login':
-                        result = cloud.login(body)
+                        with cloud.lock:
+                            close_team_workers()
+                            result = cloud.login(body)
                         record_manager_event('MANAGER_LOGIN')
                     elif operation == 'register_code':
                         result = cloud.register_code(body)
@@ -5995,7 +6197,9 @@ class Handler(BaseHTTPRequestHandler):
                         result = cloud.recovery_reset(body)
                 return self.reply(result)
             if self.path == '/api/cloud/logout':
-                return self.reply(cloud.logout())
+                with cloud.lock:
+                    close_team_workers()
+                    return self.reply(cloud.logout())
             if self.path == '/api/mcp/token/rotate':
                 rotate_mcp_token()
                 return self.reply(mcp_config(self.server.server_port))
@@ -6040,6 +6244,33 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(update_saved_group(library_parts[2], body))
                 if library_parts[3] == 'delete':
                     return self.reply(delete_saved_group(library_parts[2]))
+            if self.path.startswith('/api/team-invitations/'):
+                parts = self.path.strip('/').split('/')
+                if len(parts) == 4 and parts[3] == 'accept':
+                    invite_id = team_profiles.canonical_uuid(parts[2])
+                    with cloud.lock:
+                        if not isinstance(body, dict):
+                            raise ValueError('登录账号已切换，请刷新消息。')
+                        require_team_invitation_account(body.get('account_id'), body.get('origin'))
+                        return self.reply(
+                            cloud.authenticated(f'teams/invitations/{invite_id}/accept', {})
+                        )
+            if self.path.startswith('/api/team-workspaces/'):
+                parts = self.path.strip('/').split('/')
+                if len(parts) == 4 and parts[3] == 'publish':
+                    team_id = team_profiles.canonical_uuid(parts[2])
+                    with cloud.lock:
+                        return self.reply(publish_team_profile(team_id, body))
+                if len(parts) == 6 and parts[3] == 'profiles':
+                    team_id = team_profiles.canonical_uuid(parts[2])
+                    profile_id = team_profiles.canonical_uuid(parts[4])
+                    if parts[5] == 'open':
+                        with cloud.lock:
+                            return self.reply(start_team_profile(team_id, profile_id))
+                    if parts[5] == 'stop':
+                        with cloud.lock:
+                            return self.reply(close_team_profile(team_id, profile_id))
+                return self.reply({'error': '接口不存在'}, 404)
             if self.path == '/api/profiles':
                 return self.reply(create_profile(body))
             parts = self.path.strip('/').split('/')
@@ -6813,7 +7044,8 @@ def bootstrap_runtime(
         start_diagnostic_uploader(cloud, DATA)
         cloud.auth_network_log.start_uploader(lambda: cloud.mode, cloud.origins, MANAGER_VERSION)
     configure_api_key(api_key)
-    configure_mcp_token(mcp_api_key)
+    if not (worker and os.environ.get('R0_TEAM_WORKER') == '1'):
+        configure_mcp_token(mcp_api_key)
     init()
     return kernels
 

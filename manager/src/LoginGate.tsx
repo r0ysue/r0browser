@@ -21,9 +21,11 @@ const SESSION_CHECK_ERROR = "暂时无法验证登录状态，请重试。";
 
 type Session = {
   signed_in: boolean;
+  origin: string;
   required: boolean;
   error?: string;
   user?: {
+    id: string;
     name: string;
     email: string;
   };
@@ -54,6 +56,7 @@ export default function LoginGate({
     user: NonNullable<Session["user"]>,
     onSessionChange: () => void,
     connectionNotice: React.ReactNode,
+    origin: string,
   ) => React.ReactNode;
 }) {
   useLanguage();
@@ -244,7 +247,7 @@ export default function LoginGate({
   }
   const user =
     session?.required === false
-      ? session.user || { name: tr("本地开发"), email: "local@r0.local" }
+      ? session.user || { name: tr("本地开发"), email: "local@r0.local", id: "" }
       : session?.signed_in
         ? session.user
         : undefined;
@@ -257,7 +260,7 @@ export default function LoginGate({
         </button>
       </div>
     );
-    return <>{children(user, onSessionChange, notice)}</>;
+    return <>{children(user, onSessionChange, notice, session?.origin ?? "")}</>;
   }
 
   const showLoginForm = session?.signed_in === false;

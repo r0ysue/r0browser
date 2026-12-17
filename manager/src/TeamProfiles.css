@@ -1,0 +1,417 @@
+.team-profiles {
+  --team-surface: #fffafd;
+  --team-muted-surface: #fbf0f6;
+  --team-border: var(--border-subtle, #ecdce7);
+  --team-ink: var(--color-text, #412c3d);
+  --team-muted: var(--color-text-muted, #775e72);
+  --team-accent: #8e3961;
+  --team-tint: #fbe6ef;
+  color: var(--team-ink);
+}
+
+.team-profiles__panel {
+  overflow: hidden;
+  border: 1px solid var(--team-border);
+  border-radius: 16px;
+  background: var(--team-surface);
+  box-shadow: 0 10px 24px #70445d0a;
+}
+
+.team-profiles__toolbar,
+.team-profiles__filters,
+.team-profiles__team,
+.team-profiles__actions,
+.team-profiles__profile {
+  display: flex;
+  align-items: center;
+}
+
+.team-profiles__toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 16px 20px;
+}
+
+.team-profiles__team {
+  min-width: 0;
+  max-width: 100%;
+  gap: 12px;
+}
+
+.team-profiles__team-icon,
+.team-profiles__profile-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--team-tint);
+  color: var(--team-accent);
+}
+
+.team-profiles__team-icon {
+  width: 42px;
+  height: 42px;
+}
+.team-profiles__profile-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.team-profiles__team-label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.team-profiles__team-label > span,
+.team-profiles__publish label > span {
+  color: var(--team-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.team-profiles__team-label > strong {
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-profiles__actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-profiles input,
+.team-profiles select,
+.team-profiles__button {
+  font: inherit;
+}
+
+.team-profiles select,
+.team-profiles__search,
+.team-profiles__group,
+.team-profiles__button {
+  min-height: 36px;
+  border: 1px solid var(--team-border);
+  border-radius: 9px;
+  background: var(--team-surface);
+  color: var(--team-ink);
+}
+
+.team-profiles select {
+  width: 100%;
+  min-width: 0;
+  padding: 0 9px;
+  font-size: 13px;
+}
+
+.team-profiles__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 7px;
+  padding: 0 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.team-profiles__button:hover:not(:disabled) {
+  border-color: #dab9ce;
+  background: var(--team-muted-surface);
+}
+
+.team-profiles__button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.team-profiles :is(button, select, input):focus-visible,
+.team-profiles :is(.team-profiles__search, .team-profiles__group):focus-within {
+  outline: 2px solid var(--team-accent);
+  outline-offset: 2px;
+}
+
+.team-profiles__button--primary,
+.team-profiles__button--primary:hover:not(:disabled) {
+  border-color: var(--team-accent);
+  background: var(--team-accent);
+  color: #fff;
+}
+
+.team-profiles__button--primary:hover:not(:disabled) {
+  background: #7c2f54;
+}
+
+.team-profiles__filters {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--team-border);
+}
+
+.team-profiles__search,
+.team-profiles__group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--team-muted);
+}
+
+.team-profiles__search {
+  flex: 0 1 270px;
+  padding: 0 10px;
+}
+.team-profiles__group {
+  width: 156px;
+  padding-left: 10px;
+}
+
+.team-profiles__search input,
+.team-profiles__group select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--team-ink);
+  font-size: 13px;
+  outline: none;
+}
+
+.team-profiles__group select {
+  padding-right: 8px;
+}
+
+.team-profiles__search :is(input, select):focus-visible,
+.team-profiles__group select:focus-visible {
+  outline: none;
+}
+
+.team-profiles__search input::placeholder {
+  color: var(--team-muted);
+  opacity: 1;
+}
+
+.team-profiles__count {
+  margin-left: auto;
+  color: var(--team-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.team-profiles__publish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 14px 16px;
+  margin: 0 20px 16px;
+  border: 1px solid var(--team-border);
+  border-radius: 10px;
+  background: var(--team-muted-surface);
+}
+
+.team-profiles__publish label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.team-profiles__publish p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--team-muted);
+  font-size: 13px;
+}
+
+.team-profiles__table {
+  overflow-x: auto;
+  border-top: 1px solid var(--team-border);
+}
+
+.team-profiles__table table {
+  width: 100%;
+  min-width: 486px;
+  border-collapse: collapse;
+  margin: 0;
+  background: transparent;
+}
+
+.team-profiles__table :is(th, td) {
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--team-border);
+  background: transparent;
+  color: var(--team-ink);
+  text-align: left;
+  vertical-align: middle;
+  font-size: 13px;
+}
+
+.team-profiles__table :is(th, td):first-child {
+  padding-left: 20px;
+}
+.team-profiles__table :is(th, td):last-child {
+  padding-right: 20px;
+  text-align: right;
+}
+.team-profiles__table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.team-profiles__table thead th {
+  background: var(--team-muted-surface);
+  color: var(--team-muted);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.team-profiles__table tbody tr:hover {
+  background: #fff5fa;
+}
+.team-profiles__profile {
+  gap: 10px;
+}
+.team-profiles__profile-name {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.team-profiles__button--row {
+  min-height: 32px;
+}
+.team-profiles__button--open {
+  border-color: #edcbdc;
+  background: var(--team-tint);
+  color: var(--team-accent);
+}
+
+.team-profiles__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f4edf3;
+  color: #6d5a6b;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.team-profiles__status::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.team-profiles__status[data-state="running"] {
+  background: #e7f6ed;
+  color: #236849;
+}
+.team-profiles__status[data-state="starting"],
+.team-profiles__status[data-state="stopping"] {
+  background: #f2ebfa;
+  color: #63458c;
+}
+.team-profiles__status[data-state="error"] {
+  background: #fceaf0;
+  color: #972d52;
+}
+
+.team-profiles__notice,
+.team-profiles__profile-error {
+  display: flex;
+  align-items: start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.team-profiles__notice > svg,
+.team-profiles__profile-error > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.team-profiles__notice {
+  margin: 0 20px 12px;
+  background: #e7f6ed;
+  color: #236849;
+}
+
+.team-profiles__notice--error,
+.team-profiles__profile-error {
+  background: #fceaf0;
+  color: #942851;
+}
+
+.team-profiles__profile-error {
+  max-width: 52ch;
+  margin: 7px 0 0;
+}
+
+.team-profiles__empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 36px 18px;
+  color: var(--team-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.team-profiles__empty > svg {
+  color: var(--team-accent);
+}
+.team-profiles__panel > .team-profiles__empty {
+  border-top: 1px solid var(--team-border);
+}
+
+.team-profiles__spinner {
+  animation: team-profiles-spin 1s linear infinite;
+}
+
+@keyframes team-profiles-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .team-profiles__spinner {
+    animation: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .team-profiles__publish {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .team-profiles__publish > .team-profiles__actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 610px) {
+  .team-profiles__search {
+    flex-basis: 100%;
+  }
+}
