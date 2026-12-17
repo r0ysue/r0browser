@@ -80,16 +80,23 @@ def check_versions():
 def build():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manager-only', action='store_true')
+    parser.add_argument('--skip-frontend', action='store_true', help='Prepare only manager Python dependencies')
     parser.add_argument('--skip-install', action='store_true', help='Reuse installed build dependencies')
     options = parser.parse_args()
     os.environ.update(PYTHONUTF8='1', PIP_DISABLE_PIP_VERSION_CHECK='1')
     npm = shutil.which('npm.cmd' if WIN else 'npm')
-    if not npm:
+    if options.skip_frontend and not options.manager_only:
+        parser.error('--skip-frontend requires --manager-only')
+    if not npm and not options.skip_frontend:
         raise SystemExit('Install Node.js and npm first.')
     python = python_for('.venv311')
     req = 'requirements-macos.txt' if sys.platform == 'darwin' else 'requirements.txt'
     if not options.skip_install:
         run(python, '-m', 'pip', 'install', '-r', ROOT / 'manager' / req)
+    if options.skip_frontend:
+        return
+    run(python, 'scripts/sync-brand.py', '--check')
+    if not options.skip_install:
         run(npm, 'ci', '--no-audit', '--no-fund', '--prefer-offline', cwd=ROOT / 'manager')
     run(npm, 'run', 'build', cwd=ROOT / 'manager')
     if sys.platform == 'darwin':

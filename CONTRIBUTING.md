@@ -4,3 +4,9 @@
 - 管理器自有贡献采用 MIT。SDK 和第三方组件的许可边界见 [LICENSES.md](LICENSES.md)。
 - 管理器版本由 `VERSION` 与管理器的 npm 元数据共同记录。SDK 版本同时核对根 `pyproject.toml`、JS 包和锁文件、NuGet 项目、示例项目和 Windows CLI 清单。
 - 变更接口时同步更新示例和测试。请勿把本地数据、依赖目录、令牌、安装包或调试日志带入源码。当前工程只做本地构建与验证。
+
+## 源码与资源
+
+管理器、共享运行时、CLI 和三个 SDK 在本仓库维护。上层应用可以按提交引用本仓库，客户端构建本身没有上层仓库依赖。请在这里提交修复，并在上层应用的集成测试通过后更新依赖版本。
+
+管理器的品牌色源文件为 [design/brand-tokens.json](design/brand-tokens.json)。运行 `python scripts/sync-brand.py` 生成 CSS，随后运行 `python scripts/sync-brand.py --check` 验证。客户端构建也会执行这项检查。界面和平台字体已经包含在仓库中。仅在更新字体时使用 `scripts/fetch-manager-fonts.py` 和 `scripts/build-platform-fonts.py`，并同步核对第三方声明。
