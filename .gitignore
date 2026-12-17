@@ -1,0 +1,35 @@
+# Local development and build tools
+.runtime/
+.tools/
+.venv*/
+.env
+.env.*
+*.log
+*.key
+*.pfx
+*.pem
+*.sqlite*
+runtime/
+profiles/
+node_modules/
+dist/
+build/
+artifacts/
+*.egg-info/
+*.py[cod]
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
+**/bin/
+**/obj/
+TestResults/
+*.user
+*.suo
+.vscode/
+.idea/
+.DS_Store
+manager/macos/r0browser-ui-host
+manager/linux/r0browser-ui-host
+# Local source provenance and design notes
+/planning/

@@ -1,0 +1,40 @@
+.launch-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin: 0 0 20px;
+  padding: 14px;
+  border: 1px solid #f3dbe5;
+  border-radius: 6px;
+  color: #80506d;
+  cursor: pointer;
+}
+
+.launch-option input {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.launch-option > span {
+  display: grid;
+  gap: 6px;
+}
+
+.launch-option strong {
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.launch-option code {
+  margin-left: 5px;
+  color: #9a7388;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.launch-option small {
+  color: #a37f92;
+  font-size: 10px;
+  line-height: 1.7;
+}

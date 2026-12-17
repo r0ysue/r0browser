@@ -1,0 +1,77 @@
+{
+  "name": "r0browser",
+  "version": "0.3.0",
+  "description": "Local R0Browser profiles for Playwright, Puppeteer and MCP",
+  "type": "module",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "main": "./src/index.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./puppeteer": {
+      "types": "./types/puppeteer.d.ts",
+      "default": "./src/puppeteer.js"
+    },
+    "./human": {
+      "types": "./types/human.d.ts",
+      "default": "./src/human/index.js"
+    },
+    "./human-puppeteer": {
+      "types": "./types/human.d.ts",
+      "default": "./src/human-puppeteer/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "types",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.0",
+    "puppeteer-core": "^24.0.0"
+  },
+  "keywords": [
+    "browser",
+    "fingerprint",
+    "headless",
+    "automation",
+    "playwright",
+    "puppeteer"
+  ],
+  "license": "LicenseRef-Proprietary",
+  "private": true,
+  "peerDependencies": {
+    "playwright": "*",
+    "playwright-core": "*",
+    "puppeteer": "*",
+    "puppeteer-core": "*"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    },
+    "playwright-core": {
+      "optional": true
+    },
+    "puppeteer": {
+      "optional": true
+    },
+    "puppeteer-core": {
+      "optional": true
+    }
+  },
+  "bin": {
+    "r0browser": "src/cli.js"
+  },
+  "homepage": "https://www.r0browser.com/cli"
+}

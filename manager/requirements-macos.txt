@@ -1,0 +1,5 @@
+# macOS runtime dependencies for the R0Browser manager.
+#
+# Keep the AEAD fallback for source runs that cannot use CommonCrypto.
+-r requirements.txt
+cryptography>=42.0

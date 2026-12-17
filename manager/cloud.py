@@ -1,0 +1,827 @@
+"""R0 cloud account bridge. Tokens stay DPAPI-encrypted on this computer."""
+
+import json
+import os
+import platform
+import threading
+import time
+import uuid
+from pathlib import Path
+from urllib import request, error, parse
+from auth_network_log import AuthNetworkLog
+from platform_compat import IS_WINDOWS, IS_MACOS, IS_LINUX, KERNEL_PLATFORM_ID
+from denial import describe as describe_denial
+from entitlement_cache import EntitlementCache, key_digest
+
+DEVICE_NAMES = {
+    'windows': 'Windows PC',
+    'macos': 'Mac',
+    'linux': 'Linux PC',
+}
+DEVICE_NAME = DEVICE_NAMES.get(
+    'windows' if IS_WINDOWS else 'macos' if IS_MACOS else 'linux' if IS_LINUX else '',
+    'Unknown Device',
+)
+
+# The fingerprint generator has two independent implementations. The manager
+# offers the sampled one, because it uses the weights of real devices. The
+# stable one keeps its old contract for the environments that were created
+# with it, and the old entries of the service still speak for it.
+FINGERPRINT_GENERATION_STABLE = 'stable'
+FINGERPRINT_GENERATION_SAMPLED = 'sampled-v1'
+FINGERPRINT_GENERATION_MODES = (
+    FINGERPRINT_GENERATION_STABLE,
+    FINGERPRINT_GENERATION_SAMPLED,
+)
+SAMPLED_GENERATOR_VERSION = 'chromium-fingerprint-sampled-v2'
+# The sampled generator only builds fingerprints for desktop Chromium. Linux
+# and Android keep the snapshot of their own template, and the kernel derives
+# the fingerprint from that snapshot and the seed itself.
+SAMPLED_PLATFORMS = ('windows', 'macos')
+# How long the answer of the service about the sampled generator is kept. The
+# template list is asked for every time an environment is created, and the
+# capability of the service does not change between two of them.
+SAMPLED_CAPABILITY_TTL = 600
+
+# The service reports the seats of an account through the entitlement entry.
+# It has no dedicated seat endpoint, so this is the source of the report.
+SEAT_SOURCE = 'me/entitlement'
+
+
+class CloudUnreachable(ValueError):
+    """The service could not be reached, or could not answer at all.
+
+    It stays a ValueError, so every caller that already handles a failed cloud
+    call keeps working. The launch check tells it apart from a refusal, which
+    is the one distinction the offline fallback needs.
+    """
+
+    unreachable = True
+
+
+def _number(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def normalize_seats(payload):
+    """Shape the seat report of an entitlement answer.
+
+    The service exposes the concurrent instance seats of the workspace
+    (``used_instances`` against ``total_instances``) and the number of active
+    API key leases (``active_connections``). It exposes no per-user seat
+    endpoint, and ``device_limit`` is 0 for every plan, which means the number
+    of registered devices is not capped.
+    """
+    data = payload if isinstance(payload, dict) else {}
+    used = _number(data.get('used_instances'))
+    total = _number(data.get('total_instances'))
+    device_limit = _number(data.get('device_limit'))
+    return {
+        'available': bool(data),
+        'source': SEAT_SOURCE if data else 'none',
+        'used': used,
+        'limit': total,
+        'remaining': None if used is None or total is None else max(total - used, 0),
+        'base_instances': _number(data.get('base_instances')),
+        'extra_instances': _number(data.get('extra_instances')),
+        'active_connections': _number(data.get('active_connections')),
+        'device_limit': device_limit,
+        'devices_unlimited': device_limit is None or device_limit <= 0,
+        'plan_name': str(data.get('plan_name') or '')[:100],
+        'expires_at': str(data.get('expires_at') or '')[:100],
+        'code': '',
+        'error': '',
+    }
+
+
+class CloudAccount:
+    def __init__(self, data: Path, crypt, *, online_only=False):
+        self.data_dir = data
+        self.settings_path = data / 'cloud-mode.json'
+        self.crypt = crypt
+        self.lock = threading.RLock()
+        self.auth_network_log = AuthNetworkLog(data)
+        self.online_only = bool(online_only)
+        self.origins = {'local': 'http://127.0.0.1:8088', 'online': 'https://api.r0browser.com'}
+        mode = 'online'
+        if not self.online_only:
+            configured = os.environ.get('R0_CLOUD_API', '').rstrip('/')
+            mode = 'local' if configured == self.origins['local'] else 'online'
+            if configured and configured not in self.origins.values():
+                raise ValueError('R0_CLOUD_API must be the local or online server URL')
+            if self.settings_path.exists():
+                mode = json.loads(self.settings_path.read_text(encoding='utf-8')).get('mode', mode)
+        self._select_mode(mode)
+        self.required = os.environ.get('R0_CLOUD_REQUIRED', 'true').lower() != 'false'
+        # What the service said about the sampled generator, and when it said
+        # it. The answer is kept for a while, because it is asked for every
+        # time an environment is created.
+        self._sampled_capability = None
+        self._sampled_capability_at = 0.0
+
+    def _select_mode(self, mode):
+        if mode not in self.origins:
+            raise ValueError('无效的服务模式')
+        self.mode = mode
+        self.origin = self.origins[mode]
+        # Legacy accounts belong only to the local environment. Never send them to production.
+        self.path = self.data_dir / (
+            'cloud-account.json' if mode == 'local' else 'cloud-account-online.json'
+        )
+
+    def _clear_diagnostic_queue(self):
+        try:
+            (self.data_dir / 'logs' / 'diagnostic-upload-queue.jsonl').unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def mode_info(self):
+        with self.lock:
+            return {'mode': self.mode, 'origin': self.origin, 'switchable': not self.online_only}
+
+    def set_mode(self, mode):
+        with self.lock:
+            if self.online_only:
+                if mode != 'online':
+                    raise ValueError('发布版本仅支持上线模式')
+                return self.mode_info()
+            if mode not in self.origins:
+                raise ValueError('无效的服务模式')
+            temp = self.settings_path.with_suffix('.tmp')
+            temp.write_text(json.dumps({'mode': mode}), encoding='utf-8')
+            temp.replace(self.settings_path)
+            self._clear_diagnostic_queue()
+            self._select_mode(mode)
+            return self.mode_info()
+
+    def load(self):
+        if self.path.exists():
+            try:
+                data = json.loads(self.path.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                data = {}
+            if data.get('secret'):
+                try:
+                    data['tokens'] = json.loads(self.crypt(data['secret'], decrypt=True))
+                except Exception:
+                    # The stored secret was written with another key - a
+                    # different user profile, another machine or a restored
+                    # data directory. It cannot be read any more, so the
+                    # session is dropped instead of breaking every request.
+                    data.pop('secret', None)
+                    data['tokens'] = {}
+                    data['needs_device_registration'] = True
+            return data
+        return {'installation_id': str(uuid.uuid4())}
+
+    def save(self, data):
+        disk = {k: v for k, v in data.items() if k not in ('tokens', 'secret')}
+        if data.get('tokens'):
+            disk['secret'] = self.crypt(json.dumps(data['tokens']))
+        temp = self.path.with_suffix('.tmp')
+        temp.write_text(json.dumps(disk), encoding='utf-8')
+        temp.replace(self.path)
+
+    def http(self, path, body=None, token=None, user_agent=None):
+        with self.lock:
+            return self._http(path, body, token, user_agent)
+
+    def _http(self, path, body=None, token=None, user_agent=None):
+        with self.lock:
+            origin, mode = self.origin, self.mode
+        headers = {'Content-Type': 'application/json', 'X-R0-Client': 'desktop'}
+        if user_agent:
+            headers['User-Agent'] = user_agent[:1000]
+        if token:
+            headers['Authorization'] = 'Bearer ' + token
+        req = request.Request(
+            origin + '/api/v1/' + path,
+            headers=headers,
+            data=None if body is None else json.dumps(body).encode(),
+        )
+        started = time.monotonic()
+        phase = 'request'
+        status = None
+        outcome = 'response_error'
+        network_failure = None
+        try:
+            with request.urlopen(req, timeout=10) as res:
+                status = getattr(res, 'status', None)
+                phase = 'response_body'
+                value = json.load(res)
+                outcome = 'success'
+                return value
+        except error.HTTPError as exc:
+            status = exc.code
+            phase = 'response_headers'
+            outcome = 'http_error'
+            try:
+                message = json.load(exc).get('error', '云端请求失败')
+            except Exception:
+                message = '云端请求失败'
+            # A service that is up but broken cannot answer either, so it is
+            # reported the same way as a network failure. Every status below
+            # 500 is an answer of the service and stays a plain refusal.
+            failure = CloudUnreachable(message) if exc.code >= 500 else ValueError(message)
+            failure.status = exc.code
+            raise failure from None
+        except (error.URLError, TimeoutError, OSError) as exc:
+            network_failure = exc
+            raise CloudUnreachable('无法连接云端服务，请检查网络后重试') from None
+        except (UnicodeError, json.JSONDecodeError):
+            outcome = 'invalid_json'
+            raise
+        finally:
+            self.auth_network_log.record(
+                path, origin, mode, req.get_method(), started, phase,
+                status if type(status) is int else None, outcome, network_failure,
+            )
+
+    def authenticated(self, path, body=None):
+        with self.lock:
+            data = self.load()
+            tokens = data.get('tokens')
+            if not tokens:
+                raise ValueError('请先在“云端账号”页登录')
+            try:
+                return self.http(path, body, tokens['access_token'])
+            except ValueError as exc:
+                if getattr(exc, 'status', None) != 401:
+                    raise
+            try:
+                data['tokens'] = self.http(
+                    'auth/refresh', {'refresh_token': tokens['refresh_token']}
+                )
+            except ValueError as exc:
+                if getattr(exc, 'status', None) == 401:
+                    data.pop('tokens', None)
+                    self.save(data)
+                    self._clear_diagnostic_queue()
+                raise
+            self.save(data)
+            return self.http(path, body, data['tokens']['access_token'])
+
+    def diagnostic_automatic(self, body):
+        self.ensure_device()
+        return self.authenticated('client/diagnostics/automatic', body)
+
+    def analytics(self, event_type, client_version, properties=None, asset_id=None):
+        """Send a bounded, non-sensitive product event.
+
+        Analytics is deliberately best-effort. Callers run it in a daemon
+        thread so a slow or unavailable service never delays the manager.
+        """
+        with self.lock:
+            data = self.load()
+            if not self.path.exists():
+                self.save(data)
+            first_start = event_type == 'MANAGER_START' and not data.get(
+                'analytics_first_start_at'
+            )
+            body = {
+                'event_id': str(uuid.uuid4()),
+                'event_type': 'MANAGER_FIRST_START' if first_start else str(event_type),
+                'installation_id': data['installation_id'],
+                'client_version': str(client_version)[:40],
+                'platform': platform.system().lower()[:80] or 'unknown',
+                'architecture': platform.machine().lower()[:40] or 'unknown',
+                'properties': dict(properties or {}),
+                'occurred_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+            }
+            if asset_id:
+                body['asset_id'] = str(asset_id)
+            token = (data.get('tokens') or {}).get('access_token')
+            try:
+                result = self.http('public/analytics/client-events', body, token)
+            except ValueError as exc:
+                if token and getattr(exc, 'status', None) == 401:
+                    result = self.http('public/analytics/client-events', body)
+                else:
+                    raise
+            if first_start:
+                data['analytics_first_start_at'] = body['occurred_at']
+                self.save(data)
+            return result
+
+    def diagnostic_prepare(self, body):
+        self.ensure_device()
+        return self.authenticated('client/diagnostics/uploads', body)
+
+    def diagnostic_complete(self, body):
+        return self.authenticated('client/diagnostics/uploads/complete', body)
+
+    def register(self, body, user_agent=None):
+        return self.http(
+            'auth/register',
+            {
+                'email': body.get('email', ''),
+                'password': body.get('password', ''),
+                'name': body.get('name', ''),
+                'code': body.get('code', ''),
+            },
+            user_agent=user_agent,
+        )
+
+    def register_code(self, body):
+        return self.http('auth/register-code', {'email': body.get('email', '')})
+
+    def recovery_code(self, body):
+        return self.http('auth/recovery-code', {'email': body.get('email', '')})
+
+    def recovery_reset(self, body):
+        return self.http(
+            'auth/recovery-reset', {key: body.get(key, '') for key in ('email', 'code', 'password')}
+        )
+
+    def login(self, body):
+        return self._sign_in(
+            'auth/login', {'email': body.get('email', ''), 'password': body.get('password', '')}
+        )
+
+    def login_cli_code(self, code):
+        """Redeem a one-use website approval through normal device registration."""
+        return self._sign_in('auth/cli/exchange', {'code': code})
+
+    def _sign_in(self, endpoint, payload):
+        with self.lock:
+            self._clear_diagnostic_queue()
+            data = self.load()
+            # Persist installation identity even when registration is rejected by the quota.
+            self.save(data)
+            tokens = self.http(endpoint, payload)
+            try:
+                account = self.http('me', None, tokens['access_token'])
+                if not account['entitlement']['active']:
+                    data['tokens'] = tokens
+                    data['needs_device_registration'] = True
+                    self.save(data)
+                    return self.info()
+                device = self.http(
+                    'client/register',
+                    {
+                        'installation_id': data['installation_id'],
+                        'name': platform.node()[:100] or DEVICE_NAME,
+                        'platform': KERNEL_PLATFORM_ID,
+                    },
+                    tokens['access_token'],
+                )
+            except Exception:
+                try:
+                    self.http(
+                        'auth/logout',
+                        {'refresh_token': tokens['refresh_token']},
+                        tokens['access_token'],
+                    )
+                except Exception:
+                    pass
+                raise
+            data['needs_device_registration'] = False
+            data['tokens'] = device
+            self.save(data)
+            return self.info()
+
+    def logout(self):
+        with self.lock:
+            data = self.load()
+            tokens = data.get('tokens')
+            if tokens:
+                self.http(
+                    'auth/logout',
+                    {'refresh_token': tokens['refresh_token']},
+                    tokens['access_token'],
+                )
+            data.pop('tokens', None)
+            self.save(data)
+            self._clear_diagnostic_queue()
+            return {'ok': True}
+
+    def info(self):
+        with self.lock:
+            signed_in = bool(self.load().get('tokens'))
+            result = {'signed_in': signed_in, 'required': self.required, **self.mode_info()}
+            if signed_in:
+                try:
+                    result['user'] = self.authenticated('me')
+                except ValueError as exc:
+                    result['error'] = str(exc)
+                    result['signed_in'] = bool(self.load().get('tokens'))
+            return result
+
+    def ensure_device(self):
+        with self.lock:
+            data = self.load()
+            if data.get('needs_device_registration'):
+                device = self.authenticated(
+                    'client/register',
+                    {
+                        'installation_id': data['installation_id'],
+                        'name': platform.node()[:100] or DEVICE_NAME,
+                        'platform': KERNEL_PLATFORM_ID,
+                    },
+                )
+                data = self.load()
+                data['tokens'] = device
+                data['needs_device_registration'] = False
+                self.save(data)
+
+    def entitlement_identity(self):
+        """A stable, non-secret identity of the entitlement holder.
+
+        The API key is used when one is known, so the cache entry belongs to
+        that key. Only the digest of the identity is ever written, never the
+        key itself.
+        """
+        key = str(os.environ.get('R0_API_KEY') or '').strip()
+        if key:
+            return 'api-key:' + key_digest(key)
+        with self.lock:
+            data = self.load()
+            if not self.path.exists():
+                # An account that was never saved gets a new installation id
+                # from every load, which would make the cache entry unreachable.
+                # The identity is persisted once, the way analytics does it.
+                self.save(data)
+            return 'installation:' + key_digest(str(data.get('installation_id') or ''))
+
+    def check_launch(self):
+        if not self.required:
+            return None
+        cache = EntitlementCache(self.data_dir)
+        identity = self.entitlement_identity()
+        try:
+            self.ensure_device()
+            result = self.authenticated('client/launch-check', {})
+        except CloudUnreachable as exc:
+            return self._launch_from_cache(cache, identity, exc)
+        except ValueError as exc:
+            # A refusal is authoritative. It replaces any older allow in the
+            # cache, and it is never usable while the service is unreachable.
+            cache.record_denial(identity, str(exc), getattr(exc, 'status', None))
+            exc.code = describe_denial(exc)[0]
+            raise
+        entitlement = result.get('entitlement') if isinstance(result, dict) else None
+        cache.record_allow(identity, entitlement)
+        return result
+
+    def _launch_from_cache(self, cache, identity, failure):
+        """Decide a launch the service could not answer for."""
+        decision = cache.evaluate(identity)
+        entry = decision['entry'] or {}
+        if decision['state'] == 'denied':
+            # A cached denial stays a denial, whatever its age.
+            code, message = describe_denial(
+                {'reason': entry.get('reason', ''), 'status': entry.get('status')}
+            )
+            raise self._launch_failure(code, message, status=entry.get('status'))
+        if not decision['usable']:
+            code = 'NO_CACHE' if decision['state'] == 'missing' else 'CACHE_EXPIRED'
+            raise self._launch_failure(code, describe_denial({'code': code})[1])
+        return {
+            'allowed': True,
+            'cached': True,
+            'stale': decision['stale'],
+            'age_seconds': decision['age_seconds'],
+            'entitlement': entry.get('entitlement') or {},
+            'unreachable_reason': str(failure),
+        }
+
+    @staticmethod
+    def _launch_failure(code, message, *, status=None):
+        failure = ValueError(message)
+        failure.code = code
+        failure.cached = True
+        if status is not None:
+            failure.status = status
+        return failure
+
+    def seats(self):
+        """Report the seats in use against the cap. It never raises."""
+        if not self.required:
+            report = normalize_seats(None)
+            report['code'] = 'CLOUD_NOT_REQUIRED'
+            report['error'] = describe_denial({'code': 'CLOUD_NOT_REQUIRED'})[1]
+            return report
+        try:
+            payload = self.authenticated('me/entitlement')
+        except ValueError as exc:
+            report = normalize_seats(None)
+            report['code'], report['error'] = describe_denial(exc)
+            return report
+        return normalize_seats(payload)
+
+    def browser_api_key(self):
+        if not self.required:
+            raise ValueError('离线开发模式启动浏览器需设置 R0_API_KEY')
+        self.ensure_device()
+        result = self.authenticated('me/api-keys/default/reveal', {})
+        value = str(result.get('api_key', '')).strip() if isinstance(result, dict) else ''
+        if not value:
+            raise ValueError('当前账号没有可用的默认 API Key')
+        return value
+
+    def instance(self, profile, action):
+        if self.required:
+            self.ensure_device()
+            return self.authenticated(
+                'client/instances', {'profile_id': str(uuid.UUID(profile)), 'action': action}
+            )
+        return {'ok': True}
+
+    def profile_reserve(self, profile, config, kernel_version):
+        mode = str(config.get('fingerprint_generation_mode') or '').strip()
+        mode = mode or FINGERPRINT_GENERATION_STABLE
+        if mode not in FINGERPRINT_GENERATION_MODES:
+            raise ValueError('无效的指纹生成方式')
+        if not self.required:
+            fixture = os.environ.get('R0_FINGERPRINT_TEST_FIXTURE', '')
+            if not fixture:
+                raise ValueError('离线开发模式新建环境需配置 R0_FINGERPRINT_TEST_FIXTURE')
+            try:
+                fingerprint = json.loads(Path(fixture).read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                raise ValueError('无法读取离线测试指纹配置') from None
+            return {
+                'config_schema': 2,
+                'fingerprint_generator_version': 'offline-test-fixture',
+                'fingerprint_master_seed': config.get('fingerprint', ''),
+                'fingerprint_template_id': config.get('fingerprint_template_id') or None,
+                'fingerprint_config': fingerprint,
+            }
+        self.ensure_device()
+        proxy = parse.urlparse(config.get('proxy_server', ''))
+        tags = [
+            value.strip()
+            for value in str(config.get('tags', '')).replace('，', ',').split(',')
+            if value.strip()
+        ]
+        languages = [
+            value.strip() for value in str(config.get('language', '')).split(',') if value.strip()
+        ]
+        platform = str(config.get('platform', 'windows')).strip() or 'windows'
+        seed = str(config.get('fingerprint', '')).strip()
+        body = {
+            'profile_id': str(uuid.UUID(profile)),
+            'request_id': str(uuid.UUID(profile)),
+            'name': config.get('name', ''),
+            'group_name': config.get('group', '未分组'),
+            'tags': tags[:20],
+            'remark': config.get('note', ''),
+            'fingerprint_template_id': config.get('fingerprint_template_id') or None,
+            'network_config': {
+                'mode': 'custom' if config.get('proxy_server') else 'local',
+                'protocol': proxy.scheme if proxy.scheme else '',
+                'host': proxy.hostname if proxy.hostname else '',
+                'port': proxy.port if proxy.port else None,
+                'username': config.get('proxy_username', ''),
+                'has_password': bool(config.get('proxy_secret')),
+            },
+            'startup_config': {'urls': [config.get('url', 'https://www.browserscan.net/')]},
+        }
+        if mode == FINGERPRINT_GENERATION_SAMPLED:
+            # The sampled generator has its own transactional entry. It
+            # refuses a non-empty fingerprint_config, so the request only
+            # carries the generation request and the template that decides
+            # the exact platform. A template that was not chosen is resolved
+            # by the service, which knows the template of every platform.
+            if platform in SAMPLED_PLATFORMS:
+                if not self.sampled_capable():
+                    raise ValueError('服务端未开放真实样本版指纹生成器')
+                body['fingerprint_generation'] = {
+                    'platform': platform,
+                    'kernel_version': kernel_version,
+                    'master_seed': seed or None,
+                    'timezone': config.get('timezone', 'Asia/Shanghai'),
+                    'languages': languages,
+                }
+                # A failed sampled reservation is reported as it is. Falling
+                # back to the stable generator would hand the user another
+                # identity than the one they asked for.
+                return self.authenticated('client/profiles/reserve-sampled', body)
+            # The sampled generator builds desktop fingerprints only, and it
+            # refuses the other platforms. Linux and Android keep the
+            # snapshot of their own template, and the kernel derives the
+            # fingerprint from that snapshot and the seed itself. This is the
+            # way these platforms have always worked, so it is not a
+            # downgrade of a failed sampled call.
+            body['fingerprint_config'] = self._template_policy(
+                config, platform, languages, seed
+            )
+            return self.authenticated('client/profiles/reserve', body)
+        if platform == 'windows':
+            # The server generates the complete Chromium fingerprint for
+            # Windows, and the kernel reads it as a set of modules.
+            body['fingerprint_generation'] = {
+                'platform': 'windows',
+                'kernel_version': kernel_version,
+                'master_seed': seed or None,
+                'timezone': config.get('timezone', 'Asia/Shanghai'),
+                'languages': languages,
+            }
+        else:
+            # The generator only knows Windows. Every other platform takes the
+            # snapshot of its own template, and the kernel derives the
+            # fingerprint from the seed itself.
+            body['fingerprint_config'] = self._template_policy(
+                config, platform, languages, seed
+            )
+        return self.authenticated('client/profiles/reserve', body)
+
+    @staticmethod
+    def _template_policy(config, platform, languages, seed):
+        """Build the snapshot of a template for a platform without a generator.
+
+        The client may override the seed, the time zone and the languages of
+        the template, every other field of the template is the one of the
+        service.
+        """
+        policy = {
+            'platform': platform,
+            'timezone': {'mode': 'manual', 'value': config.get('timezone', 'Asia/Shanghai')},
+            'languages': {'mode': 'manual', 'value': languages},
+        }
+        if seed:
+            policy['seed'] = seed
+        return policy
+
+    def fingerprint_generate(self, config):
+        """Build a fingerprint for the settings of an environment.
+
+        The service builds the same fingerprint that the creation builds, so
+        the same seed with the same settings gives the same fingerprint. The
+        request carries no profile, so nothing is reserved and no room of the
+        account is used.
+        """
+        if not self.required:
+            fixture = os.environ.get('R0_FINGERPRINT_TEST_FIXTURE', '')
+            if not fixture:
+                raise ValueError('离线开发模式修改指纹需配置 R0_FINGERPRINT_TEST_FIXTURE')
+            try:
+                fingerprint = json.loads(Path(fixture).read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                raise ValueError('无法读取离线测试指纹配置') from None
+            return {
+                'config_schema': 2,
+                'fingerprint_generator_version': 'offline-test-fixture',
+                'fingerprint_master_seed': config.get('fingerprint', ''),
+                'fingerprint_template_id': config.get('fingerprint_template_id') or None,
+                'fingerprint_config': fingerprint,
+            }
+        self.ensure_device()
+        languages = [
+            value.strip() for value in str(config.get('language') or '').split(',') if value.strip()
+        ]
+        body = {
+            'platform': str(config.get('platform') or 'windows').strip() or 'windows',
+            'kernel_version': str(config.get('kernel_version') or '').strip(),
+            'master_seed': str(config.get('fingerprint') or '').strip() or None,
+            'timezone': str(config.get('timezone') or '').strip() or None,
+            'languages': languages or None,
+        }
+        template = str(config.get('fingerprint_template_id') or '').strip()
+        if template:
+            body['fingerprint_template_id'] = template
+        result = self.authenticated('client/fingerprints/generate', body)
+        if not isinstance(result, dict):
+            raise ValueError('服务端未返回有效的浏览器指纹配置')
+        # The answer of the generation entry names the generator differently
+        # from the answer of the reservation, so the shape is the same here.
+        return {
+            'config_schema': result.get('config_schema') or 2,
+            'fingerprint_generator_version': result.get('generator_version') or '',
+            'fingerprint_master_seed': result.get('master_seed') or config.get('fingerprint', ''),
+            'fingerprint_template_id': result.get('fingerprint_template_id')
+            or config.get('fingerprint_template_id')
+            or '',
+            'fingerprint_config': result.get('fingerprint_config'),
+        }
+
+    def fingerprint_preview(self, config):
+        """Build a sampled fingerprint for an environment that is already there.
+
+        The sampled generator has no second reservation, because a reservation
+        belongs to a profile and a profile is reserved once. It has a read-only
+        preview instead: the request of the generation entry without a profile.
+        Nothing is reserved, no room of the account is used, and the answer is
+        the fingerprint that the reservation would have given for the same
+        seed.
+        """
+        if not self.required:
+            return self.fingerprint_generate(config)
+        self.ensure_device()
+        languages = [
+            value.strip()
+            for value in str(config.get('language') or '').split(',')
+            if value.strip()
+        ]
+        body = {
+            'platform': str(config.get('platform') or 'windows').strip() or 'windows',
+            'kernel_version': str(config.get('kernel_version') or '').strip(),
+            'master_seed': str(config.get('fingerprint') or '').strip() or None,
+            'timezone': str(config.get('timezone') or '').strip() or None,
+            'languages': languages or None,
+        }
+        template = str(config.get('fingerprint_template_id') or '').strip()
+        if template:
+            body['fingerprint_template_id'] = template
+        result = self.authenticated('client/fingerprints/generate-v3', body)
+        if not isinstance(result, dict):
+            raise ValueError('服务端未返回有效的浏览器指纹配置')
+        # The answer of the preview names the generator differently from the
+        # answer of the reservation, so the shape is the same here.
+        return {
+            'config_schema': result.get('config_schema') or 2,
+            'fingerprint_generator_version': result.get('generator_version') or '',
+            'fingerprint_catalog_version': result.get('catalog_version') or '',
+            'fingerprint_master_seed': result.get('master_seed')
+            or config.get('fingerprint', ''),
+            'fingerprint_template_id': result.get('fingerprint_template_id')
+            or config.get('fingerprint_template_id')
+            or '',
+            'fingerprint_config': result.get('fingerprint_config'),
+        }
+
+    def sampled_capable(self):
+        """Whether the service announces the v3 sampled generator.
+
+        The manager must not assume that the service knows the sampled
+        generator, so the capability block of the template list decides it.
+        The answer is kept for a while, because the template list is asked for
+        every time an environment is created.
+        """
+        if (
+            self._sampled_capability is not None
+            and time.time() - self._sampled_capability_at < SAMPLED_CAPABILITY_TTL
+        ):
+            return self._sampled_capability
+        payload = self.fingerprint_templates()
+        capabilities = payload.get('capabilities') if isinstance(payload, dict) else None
+        capable = bool(
+            isinstance(capabilities, dict)
+            and capabilities.get('sampled_fingerprint_generation_v3')
+        )
+        self._sampled_capability = capable
+        self._sampled_capability_at = time.time()
+        return capable
+
+    def fingerprint_templates(self):
+        self.ensure_device()
+        return self.authenticated('client/fingerprint-templates')
+
+    def profile_confirm(self, profile):
+        if self.required:
+            return self.authenticated(f'client/profiles/{uuid.UUID(profile)}/confirm', {})
+        return {'ok': True}
+
+    def profile_cancel(self, profile):
+        if self.required:
+            return self.authenticated(f'client/profiles/{uuid.UUID(profile)}/cancel', {})
+        return {'ok': True}
+
+    def expansions(self, action=None, body=None):
+        path = 'me/expansions' + ('/' + action if action else '')
+        return self.authenticated(path, body)
+
+    def releases(self):
+        # This public lookup does not mutate account state or need to serialize with login.
+        return self._http('public/releases')
+
+    def payments(self, action='', body=None):
+        if action in ('options', 'orders'):
+            if action == 'options' and body is not None:
+                raise ValueError('无效操作')
+            return self.authenticated('me/payments/' + action, body)
+        parts = action.split('/')
+        if (
+            len(parts) != 3
+            or parts[0] != 'orders'
+            or parts[2] not in ('check', 'open', 'checkout')
+            or body is None
+        ):
+            raise ValueError('无效支付操作')
+        order_id = str(uuid.UUID(parts[1]))
+        action = 'check' if parts[2] == 'check' else 'checkout'
+        order = self.authenticated('me/payments/orders/' + order_id + '/' + action, {})
+        if parts[2] == 'open':
+            import webbrowser
+
+            url = order.get('payment_url', '')
+            parsed = parse.urlparse(url)
+            if (
+                parsed.scheme != 'https'
+                or parsed.hostname not in ('openapi.alipay.com', 'openapi-sandbox.dl.alipaydev.com')
+                or parsed.path != '/gateway.do'
+                or parsed.username
+                or parsed.password
+            ):
+                raise ValueError('订单不可支付，请刷新状态或重新下单')
+            try:
+                if not webbrowser.open(url):
+                    raise ValueError('无法打开支付宝收银台，请检查默认浏览器')
+            except OSError:
+                raise ValueError('无法打开支付宝收银台，请检查默认浏览器') from None
+        return order

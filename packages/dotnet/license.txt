@@ -1,0 +1,7 @@
+R0Browser — 专有软件 / Proprietary
+
+本包及其源代码为专有软件，保留所有权利。
+未经著作权人书面许可，不得复制、修改、再分发，或用于制作衍生作品。
+
+许可标识：LicenseRef-Proprietary
+项目主页：https://www.r0browser.com/cli

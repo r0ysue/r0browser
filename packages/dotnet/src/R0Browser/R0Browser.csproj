@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      Both targets are built by default. A machine that only has an older SDK
+      can build one of them with -p:R0TargetFrameworks=net6.0.
+    -->
+    <TargetFrameworks Condition="'$(R0TargetFrameworks)' == ''">net6.0;net8.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(R0TargetFrameworks)' != ''">$(R0TargetFrameworks)</TargetFrameworks>
+
+    <!-- C# 10 keeps the net6.0 build possible on an SDK 6 machine. -->
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>R0Browser</AssemblyName>
+    <RootNamespace>R0Browser</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <PackageId>R0Browser</PackageId>
+    <Version>0.3.0</Version>
+    <Authors>r0ysue</Authors>
+    <Description>Local R0Browser profiles with Playwright for .NET and Windows CLI integration.</Description>
+    <PackageTags>browser;fingerprint;headless;automation;playwright;cdp</PackageTags>
+    <!--
+      nuget.org accepts a licence expression only when the identifier is
+      approved by the OSI or the FSF, so the proprietary notice travels as a
+      file instead of as `LicenseRef-Proprietary`.
+    -->
+    <PackageLicenseFile>license.txt</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://www.r0browser.com/cli</PackageProjectUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../../js/src/windows-runtime.json" LogicalName="windows-runtime.json" />
+    <None Include="../../../../THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="" />
+    <PackageReference Include="Microsoft.Playwright" Version="1.65.2" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net6.0'">
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="6.0.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' != 'net6.0'">
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Condition="Exists('..\..\README.md')" />
+    <None Include="..\..\license.txt" Pack="true" PackagePath="\" Condition="Exists('..\..\license.txt')" />
+  </ItemGroup>
+
+</Project>

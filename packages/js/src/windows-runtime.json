@@ -1,0 +1,11 @@
+{
+  "file": "r0browser-cli-0.3.0-windows-x64.zip",
+  "sha256": "d273384a7a3d98dfb937b04e169e6ae0615202bd677c2e0b07bd971cf0d086ac",
+  "checks": {
+    "r0browser.exe": "3e6ea893a999e6b0de8d79a8ee2d7ec9ef290b17e6d311063aeb45acef16c2a0",
+    "_internal/VERSION": "550613537fc488f3b372af74a4001879f012c8465b816f1b85c6d3446b2cfb49",
+    "_internal/python311.dll": "0817a2a657a24c0d5fbb60df56960f42fc66b3039d522ec952dab83e2d869364",
+    "_internal/r0browser_manager/server.cp311-win_amd64.pyd": "e51bacd7a8390e90975c3add553e65281bca9c5383b273f81e5482b247d3007f",
+    "_internal/r0browser_manager/kernel_manager.cp311-win_amd64.pyd": "35a62673a8d9e2e58df0fd43070aeeaabb20262dc8a31fc8629a5d3bfec35c38"
+  }
+}

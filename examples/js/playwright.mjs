@@ -1,0 +1,11 @@
+import { launch } from 'r0browser';
+
+const browser = await launch();
+try {
+  const page = await browser.newPage();
+  await page.setContent('<title>R0Browser example</title>');
+  console.log(await page.title());
+  await page.close();
+} finally {
+  await browser.close();
+}

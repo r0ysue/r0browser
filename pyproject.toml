@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=77", "wheel", "Cython>=3.2,<4"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "r0browser"
+version = "0.3.0"
+description = "R0Browser CLI and Python SDK for local browser profiles, Playwright and MCP"
+readme = "CLI.md"
+requires-python = ">=3.11"
+license = "LicenseRef-Proprietary AND MIT"
+license-files = ["THIRD_PARTY_NOTICES.md", "manager/LICENSE", "manager/fonts/GUST-FONT-LICENSE.txt"]
+keywords = ["browser", "fingerprint", "headless", "automation", "mcp"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Internet :: WWW/HTTP :: Browsers",
+]
+dependencies = [
+    "playwright==1.62.0",
+    "py7zr==1.1.4; sys_platform == 'win32'",
+    "psutil==7.2.2; sys_platform == 'win32'",
+    "tzdata>=2025.2",
+]
+
+[project.urls]
+Homepage = "https://www.r0browser.com/cli"
+Documentation = "https://www.r0browser.com/docs/cli"
+
+[project.optional-dependencies]
+# The manager keeps the secrets of the proxy in the machine of the user. The
+# fallback of the encryption is only needed where neither the key store of the
+# system nor the pure python implementation is available.
+crypto = ["cryptography>=42.0"]
+
+[project.scripts]
+r0browser = "r0browser.cli:main"
+
+[tool.setuptools]
+include-package-data = false
+# The manager keeps its modules in the folder named `manager` in the sources.
+# The wheel installs them as the package `r0browser_manager`, so the name of
+# the manager does not end up in the namespace of the whole environment.
+packages = ["r0browser", "r0browser.human", "r0browser_manager"]
+
+[tool.setuptools.package-dir]
+"" = "packages/python"
+"r0browser_manager" = "manager"
+
+[tool.setuptools.package-data]
+# The fonts of a platform that the machine does not run on travel with the
+# manager, because the kernel can hide a font but not add one.
+r0browser_manager = ["kernel_signing_keys.json", "fonts/*.otf", "fonts/*.ttf", "fonts/*.txt", "fonts/*.md"]

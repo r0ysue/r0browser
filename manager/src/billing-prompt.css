@@ -1,0 +1,13 @@
+.billing-prompt-overlay {
+  z-index: 45;
+}
+
+.billing-prompt > svg {
+  color: #bd7061;
+}
+
+.billing-prompt > small {
+  margin-top: 13px;
+  line-height: 1.6;
+  color: #a17d90;
+}

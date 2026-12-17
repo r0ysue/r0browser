@@ -1,0 +1,34 @@
+.registration-trial-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0 18px;
+  padding: 14px;
+  border: 1px solid #dca5cb;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #fce2ef, #efe6fc);
+  color: #522746;
+}
+
+.registration-trial-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 8px;
+  background: #825078;
+  color: #fff;
+}
+
+.registration-trial-notice strong {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.registration-trial-notice p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #64415c;
+}

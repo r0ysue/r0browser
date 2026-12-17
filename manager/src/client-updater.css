@@ -1,0 +1,66 @@
+.client-updater {
+  margin-top: 28px;
+  padding-top: 26px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 17px;
+}
+
+.client-updater .cloud-error {
+  font-size: 11px;
+}
+
+.client-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.client-update-empty,
+.client-update-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #8f687d;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.client-update-empty svg {
+  color: #27734d;
+  flex: 0 0 auto;
+}
+
+.client-updater .kernel-release-list article p {
+  color: #916b80;
+  font-size: 11px;
+  line-height: 1.6;
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+
+.client-update-hash {
+  overflow-wrap: anywhere;
+}
+.client-update-dialog {
+  width: min(480px, calc(100vw - 32px));
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  background: #fffafd;
+}
+.client-update-dialog::backdrop {
+  background: #16102188;
+}
+.client-update-dialog p {
+  line-height: 1.8;
+  margin: 18px 0;
+}
+.client-update-dialog > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
