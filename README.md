@@ -20,8 +20,17 @@
 
 [Windows 安装](docs/cli.zh-CN.md#windows) · [Linux 安装](docs/cli.zh-CN.md#linux) · [虚拟机测试](docs/cli-linux-vm.zh-CN.md) · [首次运行](docs/cli.zh-CN.md#首次运行) · [命令速查](docs/cli.zh-CN.md#命令速查)
 
+**[官网下载 CLI 0.3.0](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-linux-x64.tar.gz)
+
+Windows 运行安装器后重新打开 PowerShell。Linux 需要 x86_64、glibc 2.28 或更高版本。三个包都自带 CLI 运行时，无需 Python、编译器和桌面管理器。Windows 安装器未签名，安装前请按[安装指南](docs/cli.zh-CN.md)核对 SHA-256。完成安装后运行以下命令。
+
+```sh
+r0browser --version
+r0browser doctor --json
+```
+
 <details>
-<summary><strong>Windows · PowerShell 快速安装</strong></summary>
+<summary><strong>Windows · 从源码安装 CLI 和 Python SDK</strong></summary>
 
 准备 Git、CPython 3.11 x64、Visual Studio C++ 桌面开发工具和 Windows SDK。没有 C++ 工具链时可选[直接运行源码](docs/cli.zh-CN.md#windows)。
 
@@ -38,7 +47,7 @@ r0browser doctor --json
 </details>
 
 <details>
-<summary><strong>Linux · Bash 快速安装</strong></summary>
+<summary><strong>Linux · 从源码安装 CLI 和 Python SDK</strong></summary>
 
 在 Ubuntu x86_64 上准备 Git、Python 3.11 或更高版本、venv、对应 Python 开发头文件和 GCC。已在 WSL 2 的 Ubuntu 24.04、Python 3.12 上验证安装。没有编译器时可选[直接运行源码](docs/cli.zh-CN.md#linux)。
 
@@ -123,7 +132,7 @@ CLI 和管理器使用同一数据目录时，可以操作同一批环境。通�
 
 在「买家下单」里打开订单详情，试试让 Python 直接读出订单页标题。
 
-按照 [Windows](docs/cli.zh-CN.md#windows) 或 [Linux](docs/cli.zh-CN.md#linux) 的步骤安装后，同一虚拟环境中的 Python 即可使用 SDK。直接运行源码时，请保留 `PYTHONPATH` 设置。
+按照 [Windows](docs/cli.zh-CN.md#windows) 或 [Linux](docs/cli.zh-CN.md#linux) 的源码安装步骤配置虚拟环境后，即可在该环境中使用 Python SDK。独立 CLI 安装包只提供命令行。直接运行源码时，请保留 `PYTHONPATH` 设置。
 
 确保 CLI 和管理器使用同一数据目录。先列出环境，再将 `ID` 换成运行中环境的编号。
 

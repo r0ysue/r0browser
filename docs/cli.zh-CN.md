@@ -2,18 +2,71 @@
 
 [项目首页](../README.md) · [English](../CLI.md) · [Windows](#windows) · [Linux](#linux) · [首次运行](#首次运行) · [MCP](#连接本机-mcp) · [命令速查](#命令速查) · [排错](#排错)
 
-CLI 0.3.0 可以单独使用，也可以和桌面管理器共用环境。这里从 GitHub 源码开始，先把 CLI 跑起来，再登录和下载浏览器内核。只运行命令行无需安装 Node.js、.NET 或桌面版。
+CLI 0.3.0 可以单独使用，也可以和桌面管理器共用环境。可先安装官网版并离线自检，再登录和下载浏览器内核。只运行命令行无需安装 Node.js、.NET 或桌面版。
 
 | 目标 | 准备工作 |
 | --- | --- |
-| 查看帮助、检查依赖、管理本地分组 | 准备 Python 和 CLI。首次安装依赖需要联网 |
+| 查看帮助、检查依赖、管理本地分组 | 安装 CLI 即可。官网下载的包自带运行时 |
 | 新建并启动浏览器环境 | 登录账号，确认套餐有效且有可用名额，准备对应平台的浏览器内核 |
 | 从已有管理器继续操作 | 使用相同的本机用户、服务模式和数据目录。先用 `info --quick` 和 `list` 检查 |
 | 在服务器上执行任务 | 使用 `--headless`。登录、内核及其系统运行库仍然需要 |
 
-**每个平台选一种安装方式即可。** 安装到虚拟环境会编译原生模块，得到可直接执行的 `r0browser` 命令。也可以只安装 Python 依赖，直接运行源码。两种方式都使用本仓库的代码。官网下载页上的桌面客户端或 Chromium 内核不能代替 CLI。
+**[官网 CLI 0.3.0](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-linux-x64.tar.gz)
+
+选择一种方式即可。安装包包含 CLI 运行时，浏览器内核需单独下载。需要 Python SDK 时再按对应平台的源码步骤配置虚拟环境。
 
 ## Windows
+
+### 官网安装器
+
+Windows 10 1809 或更新的 x64 系统。在新的空目录打开 PowerShell。以下命令会下载安装器，校验成功后才启动。此版本未签名，请遵循 Windows 安全提示。
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    $file = 'R0Browser-CLI-Setup-0.3.0-x64.exe'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe' -OutFile $file -ErrorAction Stop
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne 'ba39c4857529633c9dbb9bfaab228da1f00cdbe218f1da89b80a7105d3a1552d') {
+        throw 'SHA-256 mismatch'
+    }
+    Start-Process -FilePath (Resolve-Path -LiteralPath $file).Path -Wait
+}
+```
+
+勾选添加用户 PATH。默认安装到 `%LOCALAPPDATA%\Programs\R0Browser CLI`。安装后重新打开 PowerShell。
+
+```powershell
+Get-Command r0browser
+r0browser --version
+r0browser doctor --json
+```
+
+输出版本应为 0.3.0，离线自检应显示 `"ok": true`。现在可直接进入[首次运行](#首次运行)。升级时先退出 CLI，再运行新版安装器。可在 Windows 的“已安装的应用”中卸载。
+
+### Windows 便携版
+
+也可以只解压 ZIP。保留整个目录，包括 `_internal`。在新空目录执行以下命令。
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    $file = 'r0browser-cli-0.3.0-windows-x64.zip'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip' -OutFile $file -ErrorAction Stop
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne 'd273384a7a3d98dfb937b04e169e6ae0615202bd677c2e0b07bd971cf0d086ac') {
+        throw 'SHA-256 mismatch'
+    }
+    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.0'
+    if (Test-Path -LiteralPath $dest) { throw "Directory exists: $dest" }
+    Expand-Archive -LiteralPath $file -DestinationPath $dest
+    Set-Location -LiteralPath $dest
+    .\r0browser.exe --version
+    .\r0browser.exe doctor --json
+}
+```
+
+之后用 `.\r0browser.exe` 代替本文中的 `r0browser`。更新时解压到新目录。卸载时删除对应的便携版目录，保留个人数据。
+
+### 从源码安装或开发
 
 以下步骤使用 PowerShell、Git 和 CPython 3.11 x64。已经克隆过仓库时直接进入仓库根目录，跳过克隆命令。
 
@@ -53,9 +106,40 @@ $python = '.\.venv311\Scripts\python.exe'
 
 请留在仓库根目录。后文的 `r0browser` 在这种方式下写成 `& $python -m r0browser`。如果本机策略禁止执行 PowerShell 脚本，可以直接运行 `py -3.11 scripts\build_local.py --manager-only --skip-frontend` 来完成同一准备步骤。
 
-如果手头已有 Windows 独立 CLI 安装器，可核对发布方提供的 SHA-256 后安装，重新打开 PowerShell 并转到[首次运行](#首次运行)。便携版 ZIP 需要完整解压，保留同级的 `_internal` 目录，在解压目录用 `.\r0browser.exe` 执行命令。
-
 ## Linux
+
+### 官网 Linux x64 包
+
+使用 x86_64 和 glibc 2.28 或更高版本。在 Linux 文件系统的空目录中用普通用户运行 Bash。准备 curl、tar、gzip、coreutils 和系统运行库。Ubuntu 上请确认已安装 libstdc++6、libgcc-s1 和 zlib1g。先执行 `uname -m` 和 `getconf GNU_LIBC_VERSION` 确认系统版本。ARM64 和 musl 系统请勿使用此包。
+
+```bash
+(
+  set -eu
+  test "$(uname -m)" = x86_64
+  file='r0browser-cli-0.3.0-linux-x64.tar.gz'
+  dest="$HOME/.local/opt/r0browser-cli/0.3.0"
+  mkdir -p "$HOME/.local/bin" "$HOME/.local/opt/r0browser-cli"
+  curl --fail --location --show-error --output "$file" "https://www.r0browser.com/cli-packages/$file"
+  printf '%s  %s\n' 'cd87cc594e4c3ffa93294834a4ef36f2c867ba1f488f6bdc6710061b03c714b6' "$file" | sha256sum --check -
+  mkdir "$dest"
+  tar -xzf "$file" --strip-components=1 -C "$dest"
+  ln -sT "$dest/r0browser" "$HOME/.local/bin/r0browser"
+) && export PATH="$HOME/.local/bin:$PATH"
+```
+
+看到校验成功后检查安装。
+
+```bash
+command -v r0browser
+r0browser --version
+r0browser doctor --json
+```
+
+把 `export PATH="$HOME/.local/bin:$PATH"` 加入 `~/.bashrc` 可在新终端直接使用。现在进入[首次运行](#首次运行)。无桌面系统请使用 `r0browser open --headless`。启动浏览器仍需系统图形库。
+
+上面的安装步骤会保留已有的安装目录或命令。升级或卸载时先关闭 CLI，执行 `readlink "$HOME/.local/bin/r0browser"`。仅当链接指向本次安装的可执行文件时，才用 `unlink "$HOME/.local/bin/r0browser"` 移除链接。删除对应版本目录即可卸载，升级时再按新版说明安装。保留 `~/.local/share/r0browser` 中的账号和环境数据。
+
+### 从源码安装或开发
 
 想在干净的虚拟机里逐步验证安装、打开网页和清理环境，可以直接使用 [Ubuntu 虚拟机测试步骤](cli-linux-vm.zh-CN.md)。
 

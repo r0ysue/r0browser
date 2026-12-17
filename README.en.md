@@ -20,8 +20,17 @@ Use the standalone CLI on **Windows x64 or Linux x86_64**. Each profile keeps it
 
 [Windows setup](CLI.md#windows) · [Linux setup](CLI.md#linux) · [First run](CLI.md#first-run) · [CLI reference](CLI.md#command-reference)
 
+**[Download CLI 0.3.0](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-linux-x64.tar.gz)
+
+Open a new PowerShell window after installing on Windows. Linux requires x86_64 with glibc 2.28 or later. The CLI bundles its runtime, so you can skip Python, compilers and the desktop Manager. The Windows installer is unsigned. [Verify SHA-256 before installation](CLI.md), then run the following checks.
+
+```sh
+r0browser --version
+r0browser doctor --json
+```
+
 <details>
-<summary><strong>Windows · PowerShell</strong></summary>
+<summary><strong>Windows · Build the CLI and Python SDK from source</strong></summary>
 
 Install Git, CPython 3.11 x64, Visual Studio C++ desktop build tools and the Windows SDK. You can also [run from source without a compiler](CLI.md#windows).
 
@@ -38,7 +47,7 @@ r0browser doctor --json
 </details>
 
 <details>
-<summary><strong>Linux · Bash</strong></summary>
+<summary><strong>Linux · Build the CLI and Python SDK from source</strong></summary>
 
 On Ubuntu x86_64, install Git, Python 3.11 or later with venv and matching Python development headers, and GCC. Installation was tested on Ubuntu 24.04 with Python 3.12 under WSL 2. You can also [run from source without a compiler](CLI.md#linux).
 
@@ -123,7 +132,7 @@ The tool also returns tags, notes and start URLs to your AI client. Use a truste
 
 Open an order in the Buyer profile. You can read the title of that tab without opening another window.
 
-Use the Python interpreter from the virtual environment you set up on [Windows](CLI.md#windows) or [Linux](CLI.md#linux). If you run directly from source, keep `PYTHONPATH` set in the same terminal.
+The standalone CLI does not install the Python SDK. Use the virtual environment from the source instructions for [Windows](CLI.md#windows) or [Linux](CLI.md#linux). If you run directly from source, keep `PYTHONPATH` set in the same terminal.
 
 With the CLI installed, run the following commands. Replace `ID` with the ID of a running profile. The CLI and Manager must use the same data directory.
 

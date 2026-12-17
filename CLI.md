@@ -4,9 +4,62 @@
 
 Use the CLI to manage local browser profiles and the Python SDK to work with their tabs. Both run without the desktop Manager. Each profile keeps its own cookies, site data and settings on this computer.
 
-**Choose one setup path.** The standard installation builds native extension modules and installs the `r0browser` command in a virtual environment. The source alternative runs directly from the checkout. Both need access to Python dependencies on first install. Neither requires Node.js or a browser engine for the offline check.
+**[Download CLI 0.3.0](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-linux-x64.tar.gz)
+
+Choose one installation method. The standalone packages include a private runtime. Install from source if you also need the Python SDK. The browser engine downloads separately.
 
 ## Windows
+
+### Windows installer
+
+Use Windows 10 version 1809 or later on x64. Open PowerShell in a new empty directory. This installer is unsigned. Follow Windows security prompts. The following commands start Setup only if the checksum matches.
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    $file = 'R0Browser-CLI-Setup-0.3.0-x64.exe'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe' -OutFile $file -ErrorAction Stop
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne 'ba39c4857529633c9dbb9bfaab228da1f00cdbe218f1da89b80a7105d3a1552d') {
+        throw 'SHA-256 mismatch'
+    }
+    Start-Process -FilePath (Resolve-Path -LiteralPath $file).Path -Wait
+}
+```
+
+Keep the user PATH option selected. The default location is `%LOCALAPPDATA%\Programs\R0Browser CLI`. Open a new PowerShell window.
+
+```powershell
+Get-Command r0browser
+r0browser --version
+r0browser doctor --json
+```
+
+Expect version 0.3.0 and `"ok": true`. Continue to [First run](#first-run). Close the CLI before upgrading. Use Installed apps in Windows to uninstall.
+
+### Portable ZIP
+
+From a new empty directory, download, verify and extract the entire ZIP.
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    $file = 'r0browser-cli-0.3.0-windows-x64.zip'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip' -OutFile $file -ErrorAction Stop
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne 'd273384a7a3d98dfb937b04e169e6ae0615202bd677c2e0b07bd971cf0d086ac') {
+        throw 'SHA-256 mismatch'
+    }
+    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.0'
+    if (Test-Path -LiteralPath $dest) { throw "Directory exists: $dest" }
+    Expand-Archive -LiteralPath $file -DestinationPath $dest
+    Set-Location -LiteralPath $dest
+    .\r0browser.exe --version
+    .\r0browser.exe doctor --json
+}
+```
+
+Keep `_internal` beside the executable. Use `.\r0browser.exe` in place of `r0browser` below. Extract updates into a new directory. Remove the extracted directory to uninstall.
+
+### Windows source installation
 
 Tested on Windows x64 with CPython 3.11. Install Git, Python 3.11 x64 with the Python launcher, Visual Studio Build Tools with **Desktop development with C++**, and the Windows SDK. In PowerShell, run:
 
@@ -37,11 +90,40 @@ $env:PYTHONPATH = "$PWD;$PWD\packages\python"
 
 For the rest of this guide, replace `r0browser` with `.\.venv-src\Scripts\python.exe -m r0browser`. Repeat the `PYTHONPATH` line when you reopen PowerShell.
 
-### Existing Windows packages
-
-If you already have a standalone Windows CLI installer, check its SHA-256 against the publisher's checksum, install it and open a new PowerShell window. For a portable CLI ZIP, extract the whole archive, keep `_internal` beside the executable and use `.\r0browser.exe` in the extracted directory. Both packages download the browser engine separately. Continue with [First run](#first-run).
-
 ## Linux
+
+### Standalone Linux x64
+
+Use an x86_64 distribution with glibc 2.28 or later. Check with `uname -m` and `getconf GNU_LIBC_VERSION`. This package is incompatible with ARM64 and musl. From an empty directory on a Linux filesystem, run Bash as a regular user with curl, tar, gzip and coreutils. On Ubuntu, ensure libstdc++6, libgcc-s1 and zlib1g are installed.
+
+```bash
+(
+  set -eu
+  test "$(uname -m)" = x86_64
+  file='r0browser-cli-0.3.0-linux-x64.tar.gz'
+  dest="$HOME/.local/opt/r0browser-cli/0.3.0"
+  mkdir -p "$HOME/.local/bin" "$HOME/.local/opt/r0browser-cli"
+  curl --fail --location --show-error --output "$file" "https://www.r0browser.com/cli-packages/$file"
+  printf '%s  %s\n' 'cd87cc594e4c3ffa93294834a4ef36f2c867ba1f488f6bdc6710061b03c714b6' "$file" | sha256sum --check -
+  mkdir "$dest"
+  tar -xzf "$file" --strip-components=1 -C "$dest"
+  ln -sT "$dest/r0browser" "$HOME/.local/bin/r0browser"
+) && export PATH="$HOME/.local/bin:$PATH"
+```
+
+After successful verification, check the executable.
+
+```bash
+command -v r0browser
+r0browser --version
+r0browser doctor --json
+```
+
+For new Bash sessions, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.bashrc`. Continue to [First run](#first-run). Use `r0browser open --headless` on servers without a desktop. The browser still needs system libraries.
+
+The commands preserve existing version directories and commands. To upgrade or uninstall, close the CLI and check `readlink "$HOME/.local/bin/r0browser"`. Only if it points to this installation, use `unlink "$HOME/.local/bin/r0browser"` and remove the corresponding version directory. For upgrades, follow the new version's installation steps. Keep your profile data under `~/.local/share/r0browser`.
+
+### Linux source installation
 
 Tested on Ubuntu 24.04 x86_64 with CPython 3.12. Use Python 3.11 or later with venv, matching development headers and GCC. On Ubuntu 24.04, install missing prerequisites with `sudo apt install git python3-venv python3-dev build-essential`. Run the following as your regular user in Bash.
 
