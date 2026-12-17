@@ -31,4 +31,4 @@ bash start-manager.sh --no-open
 
 ## 测试和许可
 
-完整测试所需的额外依赖由根目录的全量构建安装。参见[构建与验收](../README.md)、[管理器 MIT 许可](LICENSE)与[第三方说明](THIRD_PARTY_NOTICES.md)。
+完整测试所需的额外依赖由根目录的全量构建安装。参见[构建与验收](../docs/development.md)、[管理器 MIT 许可](LICENSE)与[第三方说明](THIRD_PARTY_NOTICES.md)。
