@@ -13,6 +13,12 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import "./login.css";
+
+const SESSION_POLL_MS = 30_000;
+const SESSION_RETRY_MS = 3_000;
+const SESSION_TIMEOUT_MS = 35_000;
+const SESSION_CHECK_ERROR = "暂时无法验证登录状态，请重试。";
+
 type Session = {
   signed_in: boolean;
   required: boolean;
@@ -26,11 +32,11 @@ type TrialDetails = { hours: number; connection_limit: number };
 type RegistrationResult = {
   registration_trial?: TrialDetails & { expires_at: string };
 };
-async function request<T = Session>(path: string, body?: unknown): Promise<T> {
+async function request<T = Session>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(
     "/api/cloud/" + path,
     body === undefined
-      ? {}
+      ? { signal }
       : {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -62,6 +68,9 @@ export default function LoginGate({
     [visible, setVisible] = useState(false);
   const generation = useRef(0);
   const submitting = useRef(false);
+  const activeCheck = useRef<AbortController | null>(null);
+  const retryTimer = useRef<number | undefined>(undefined);
+  const checkFailures = useRef(0);
   const [registered, setRegistered] = useState(false);
   const [trialOffer, setTrialOffer] = useState<TrialDetails | null>(null);
   const [issuedTrial, setIssuedTrial] = useState<RegistrationResult["registration_trial"]>();
@@ -120,40 +129,69 @@ export default function LoginGate({
     if (next.required && next.signed_in && !next.user) {
       // A failed profile lookup can leave the saved session valid.
       setSession((current) => (current?.signed_in && current.user ? current : next));
-      setConnectionError(next.error || "暂时无法读取账号信息，请重试。");
-      return;
+      return next.error || "暂时无法读取账号信息，请重试。";
     }
     setSession(next);
     setConnectionError("");
     setError(next.error || "");
+    return "";
   }
-  async function refresh() {
-    if (submitting.current) return;
-    const version = ++generation.current;
+  function cancelSessionCheck() {
+    window.clearTimeout(retryTimer.current);
+    activeCheck.current?.abort();
+    activeCheck.current = null;
+    checkFailures.current = 0;
+  }
+  async function refresh(background = false) {
+    if (submitting.current || activeCheck.current) return;
+    window.clearTimeout(retryTimer.current);
+    const controller = new AbortController();
+    activeCheck.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), SESSION_TIMEOUT_MS);
+    let failure: string;
     try {
-      const next = await request("info");
-      if (version === generation.current) receiveSession(next);
+      const next = await request("info", undefined, controller.signal);
+      if (activeCheck.current !== controller) return;
+      failure = receiveSession(next);
     } catch {
-      if (version === generation.current) {
-        setConnectionError("无法连接账号服务，请稍后重试");
-      }
+      failure = SESSION_CHECK_ERROR;
     } finally {
-      if (version === generation.current) setChecking(false);
+      window.clearTimeout(timeout);
+    }
+    if (activeCheck.current !== controller) return;
+    activeCheck.current = null;
+    setChecking(false);
+    if (!failure) {
+      checkFailures.current = 0;
+      return;
+    }
+    const firstFailure = ++checkFailures.current === 1;
+    if (!background || !firstFailure) setConnectionError(failure);
+    if (firstFailure) {
+      retryTimer.current = window.setTimeout(() => void refresh(true), SESSION_RETRY_MS);
     }
   }
   useEffect(() => {
     void refresh();
-    const timer = setInterval(() => void refresh(), 30000);
+    const timer = window.setInterval(() => void refresh(true), SESSION_POLL_MS);
+    function recheckAfterReconnect() {
+      if (checkFailures.current) void refresh(true);
+    }
+    window.addEventListener("online", recheckAfterReconnect);
     return () => {
-      clearInterval(timer);
+      window.clearInterval(timer);
+      window.removeEventListener("online", recheckAfterReconnect);
+      cancelSessionCheck();
       generation.current++;
     };
   }, []);
   function retrySessionCheck() {
+    if (submitting.current) return;
     setChecking(true);
     void refresh();
   }
   function onSessionChange() {
+    cancelSessionCheck();
     setSession(null);
     setConnectionError("");
     retrySessionCheck();
@@ -162,6 +200,8 @@ export default function LoginGate({
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget));
     submitting.current = true;
+    cancelSessionCheck();
+    setChecking(false);
     setBusy(true);
     setError("");
     const version = ++generation.current;
@@ -190,7 +230,10 @@ export default function LoginGate({
         setRegistered(true);
       } else {
         const next = await request("login", body);
-        if (version === generation.current) receiveSession(next);
+        if (version === generation.current) {
+          const failure = receiveSession(next);
+          if (failure) setConnectionError(failure);
+        }
       }
     } catch (e) {
       if (version === generation.current) setError((e as Error).message);
@@ -208,7 +251,7 @@ export default function LoginGate({
   if (user) {
     const notice = connectionError && (
       <div className="session-connection-notice">
-        <span role="status">{tr("无法连接账号服务，正在重试…")}</span>
+        <span role="status">{tr("暂时无法验证登录状态，正在重试…")}</span>
         <button className="secondary" type="button" disabled={checking} onClick={retrySessionCheck}>
           {tr("重新检查连接")}
         </button>

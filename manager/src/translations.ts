@@ -471,7 +471,8 @@ const translations: Record<string, string> = {
   知道了: "Got it",
   关闭提示: "Dismiss notification",
   "无法连接账号服务，请稍后重试": "Cannot connect to the account service. Please try again.",
-  "无法连接账号服务，正在重试…": "Cannot connect to the account service. Retrying…",
+  "暂时无法验证登录状态，正在重试…": "Unable to verify your session right now. Retrying…",
+  "暂时无法验证登录状态，请重试。": "Unable to verify your session right now. Please try again.",
   "如果该邮箱已注册，验证码将发送到邮箱，10 分钟内有效。":
     "If this email is registered, a code will be sent. It expires in 10 minutes.",
   "验证码已发送，10 分钟内有效。": "Code sent. It expires in 10 minutes.",
