@@ -1,31 +1,93 @@
 <h1 align="center"><img src="manager/public/favicon.svg" width="36" height="36" alt=""> R0Browser</h1>
 
 <p align="center">
-  <strong>Sign in on your desktop. Pick up the same session in code.</strong><br>
-  A local browser profile manager that keeps cookies, site data and browser settings separate for each profile.<br>
-  <a href="manager/LICENSE">Manager · MIT</a> &nbsp;|&nbsp; Playwright · Puppeteer &nbsp;|&nbsp; Python · JavaScript · .NET
+  <strong>Launch profiles, reuse sessions and check browser fingerprints from the CLI.</strong><br>
+  BrowserScan and LeakDig scores &nbsp;|&nbsp; Headed and headless &nbsp;|&nbsp; Playwright · Puppeteer
 </p>
 
 <p align="center">
-  <a href="https://www.r0browser.com/download"><strong>Download</strong></a> ·
-  <a href="https://www.r0browser.com/docs">Guide (中文)</a> ·
+  <a href="#cli-quick-start"><strong>CLI quick start</strong></a> ·
+  <a href="#fingerprint-results">Fingerprint results</a> ·
+  <a href="#desktop-manager">Manager</a> ·
   <a href="#connect-a-local-ai-assistant">MCP</a> ·
   <a href="#read-open-tabs-with-python">SDKs</a> ·
-  <a href="#run-manager-from-source">Build</a> ·
   <a href="README.md">简体中文</a>
 </p>
 
+## CLI quick start
+
+R0Browser CLI runs independently of the desktop app. Each profile keeps its own cookies, site data and browser settings on your computer. Start a profile in a terminal and continue in Manager or a script.
+
+With the CLI installed, run the commands below. First launch requires an internet connection, sign-in, a valid entitlement and the matching browser engine. The CLI asks before creating your first profile and using a plan slot.
+
+```sh
+r0browser init
+r0browser open
+r0browser list
+```
+
+`init` checks your sign-in and prepares the engine. If you already have multiple profiles, run `list` first, then `r0browser open ID` with the profile ID you want. [CLI command guide](CLI.md)
+
+<details>
+<summary><strong>Run the CLI from source with Python 3.11</strong></summary>
+
+On Windows x64, open PowerShell at the repository root. The first setup downloads Python dependencies. The `-SkipFrontend` flag skips the desktop build, so you can run the CLI without Node.js.
+
+```powershell
+.\setup-manager.ps1 -SkipFrontend
+$env:PYTHONPATH = (Resolve-Path .\packages\python).Path
+$python = '.\.venv311\Scripts\python.exe'
+& $python -m r0browser doctor --json
+```
+
+Look for `"ok": true`. This offline check looks for the runtime and Playwright without signing in. In the same terminal, replace `r0browser` with `& $python -m r0browser` in each command. For example, run `& $python -m r0browser init`.
+
+</details>
+
+### Fingerprint results
+
+**Check browser fingerprint authenticity on BrowserScan and LeakDig with one command.** The CLI reports each site's score alongside page readings, individual checks and screenshots. Replace `ID` with the ID of a running test profile from `r0browser list`.
+
+```sh
+r0browser env check ID
+```
+
+Use a dedicated test profile. The check navigates an existing tab to both external sites. Redact personal data such as IP addresses before sharing reports or screenshots.
+
+- The default command shows both scores. With `--strict`, a check passes only when both sites report `100%`. If analysis is still pending, verify the final page.
+- Add `--json` for a machine-readable report or `--output-dir ./reports` to choose a screenshot folder.
+
+**Four groups of readings matched across headed and headless modes. Device pixel ratio differed.** We compared values read by a web page on Windows using R0Browser engine `154.0.8033.0`, with one run in each mode.
+
+| What the page reported | Headed vs. headless |
+| --- | --- |
+| User agent, browser brands and operating system | Matched |
+| Screen dimensions, Canvas, WebGL and GPU | Matched |
+| Language, time zone, audio and voice list | Matched |
+| Device memory and plugin list | Matched |
+| Device pixel ratio | Followed display scaling when headed, 1 when headless |
+
+This comparison covers one machine. Third-party scores vary with the environment and each site's rules. These observations cannot predict pass rates on other platforms.
+
+[Check this browser](https://www.r0browser.com/tools/browser-fingerprint-test) · [Check implementation](manager/env_check.py) · [Test cases](manager/test_env_check.py)
+
+## Desktop Manager
+
+[Download Manager](https://www.r0browser.com/download) · [User guide (中文)](https://www.r0browser.com/docs) · [Run from source](#run-manager-from-source) · [Manager MIT license](manager/LICENSE)
+
+The CLI and Manager see the same profiles when they use the same data directory. Manager's source scripts use a separate directory by default. See the [source setup instructions](#read-open-tabs-with-python) to match the paths.
+
 ![R0Browser Manager with sample data. The Buyer and Seller profiles are running in Store QA. Registration is stopped.](docs/assets/manager-en.png)
 
-## Test both sides of an order
+### Test both sides of an order
 
 Place an order in the buyer window, mark it as shipped in the seller window, then check the status back in the first window. Each profile keeps its own cookies, so both accounts can stay signed in to the same test site.
 
-1. [Download Manager](https://www.r0browser.com/download) and sign in. Select **New profile** to create **Buyer** and **Seller**.
+1. Sign in to Manager. Select **New profile** to create **Buyer** and **Seller**.
 2. Open both profiles. Sign in to your test site with a different test account in each window.
 3. Close and reopen the profiles. You can resume each session as long as the site still accepts it.
 
-The screenshot uses sample data. Each profile has its own local data directory. You can choose the language, time zone, proxy and browser engine version per profile. Launching an R0Browser profile requires a valid entitlement and the matching engine.
+The screenshot uses sample data. You can choose the language, time zone, proxy and browser engine version per profile.
 
 ## Connect a local AI assistant
 

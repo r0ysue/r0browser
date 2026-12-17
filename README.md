@@ -1,31 +1,93 @@
 <h1 align="center"><img src="manager/public/favicon.svg" width="36" height="36" alt=""> R0Browser</h1>
 
 <p align="center">
-  <strong>在桌面上登录，用代码接着操作。</strong><br>
-  本地指纹浏览器管理器，为每个环境独立保存 Cookie、网站数据和浏览器配置。<br>
-  <a href="manager/LICENSE">管理器开源 · MIT</a> &nbsp;|&nbsp; Playwright · Puppeteer &nbsp;|&nbsp; Python · JavaScript · .NET
+  <strong>用 CLI 启动指纹浏览器，复用登录状态，验证指纹一致性。</strong><br>
+  BrowserScan 与 LeakDig 双站评分 &nbsp;|&nbsp; 有窗口与无窗口模式 &nbsp;|&nbsp; Playwright · Puppeteer
 </p>
 
 <p align="center">
-  <a href="https://www.r0browser.com/download"><strong>下载桌面版</strong></a> ·
-  <a href="https://www.r0browser.com/docs">使用指南</a> ·
+  <a href="#cli-快速上手"><strong>CLI 快速上手</strong></a> ·
+  <a href="#浏览器指纹实测">指纹实测</a> ·
+  <a href="#桌面管理器">管理器</a> ·
   <a href="#接入本地-ai-助手">MCP</a> ·
   <a href="#用-python-查看已打开的标签页">SDK</a> ·
-  <a href="#从源码运行管理器">源码</a> ·
   <a href="README.en.md">English</a>
 </p>
 
+## CLI 快速上手
+
+R0Browser CLI 可独立运行。每个环境单独保存 Cookie、网站数据和浏览器配置。你可以从终端启动环境，再用桌面管理器或脚本继续操作。
+
+已安装 CLI 时，在终端运行以下命令。首次启动需要联网登录、有效授权和对应内核。创建首个环境会占用一个实例名额，CLI 会先询问。
+
+```sh
+r0browser init
+r0browser open
+r0browser list
+```
+
+`init` 检查登录并准备内核。已有多个环境时，先用 `list` 查看编号，再用 `r0browser open ID` 启动。[CLI 指南](CLI.md)
+
+<details>
+<summary><strong>还没安装 CLI？用 Python 3.11 从源码运行</strong></summary>
+
+在 Windows x64 上，用 PowerShell 进入仓库根目录。首次安装需要访问 Python 依赖源。`-SkipFrontend` 会跳过桌面界面构建，无需 Node.js。
+
+```powershell
+.\setup-manager.ps1 -SkipFrontend
+$env:PYTHONPATH = (Resolve-Path .\packages\python).Path
+$python = '.\.venv311\Scripts\python.exe'
+& $python -m r0browser doctor --json
+```
+
+看到 `"ok": true` 表示本机运行时和 Playwright 已就绪。这一步可以离线检查，无需登录。接下来在同一窗口用 `& $python -m r0browser` 代替 `r0browser`，例如 `& $python -m r0browser init`。
+
+</details>
+
+### 浏览器指纹实测
+
+**一条命令查看 BrowserScan 和 LeakDig 的指纹真实度评分。** 将 `ID` 换成列表中运行中的测试环境编号。
+
+```sh
+r0browser env check ID
+```
+
+检测会在现有标签页依次打开两个外部站点，请使用专门的测试环境。分享报告或截图前，请移除 IP 等个人信息。
+
+- 默认展示两站各自的评分和页面指纹检查结果。启用 **严格模式**（`--strict`）后，只有两站均返回 `100%` 才视为通过。若站点仍在分析，请核对最终页面。
+- 需要**保存检测记录**时，用 `--json` 将报告交给脚本处理，用 `--output-dir ./reports` 指定截图目录。
+
+**有窗口与无窗口对照中，四组指标一致，设备像素比有差异。** 我们在 Windows 上使用 R0Browser 内核 `154.0.8033.0`，两种模式各运行一次，对照网页实际读取的值。
+
+| 对照项 | 两种模式的结果 |
+| --- | --- |
+| 浏览器标识、品牌与操作系统 | 一致 |
+| 屏幕宽高、Canvas、WebGL 与 GPU | 一致 |
+| 语言、时区、音频与语音列表 | 一致 |
+| 设备内存与插件列表 | 一致 |
+| 设备像素比 | 有窗口时随屏幕缩放变化，无窗口时为 1 |
+
+以上是单机对照结果。第三方评分随环境和站点规则变化，不能据此推算其他平台的通过率。
+
+[检测当前浏览器](https://www.r0browser.com/tools/browser-fingerprint-test) · [查看检测逻辑](manager/env_check.py) · [查看测试用例](manager/test_env_check.py)
+
+## 桌面管理器
+
+[下载桌面版](https://www.r0browser.com/download) · [使用指南](https://www.r0browser.com/docs) · [从源码启动](#从源码运行管理器) · [管理器 MIT 许可](manager/LICENSE)
+
+CLI 和管理器使用同一数据目录时，可以操作同一批环境。通过源码脚本启动的管理器默认使用独立目录，详见[数据目录设置](docs/development.md#从源码使用-cli-和-python)。
+
 ![R0Browser 管理器演示数据。商城验收组的买家和商家环境同时运行，新用户注册环境已停止。](docs/assets/manager-zh.png)
 
-## 同一笔订单，两个登录身份
+### 同一笔订单，两个登录身份
 
 验收商城时，你可以在一个窗口里下单，在另一个窗口里发货，再回到买家窗口查看订单状态。两个账号各用自己的 Cookie，省去了反复退出和登录的步骤。
 
-1. [下载桌面版](https://www.r0browser.com/download)，安装并登录管理器。点击 **新建环境**，分别创建「买家下单」和「商家发货」。
+1. 登录管理器，点击 **新建环境**，分别创建「买家下单」和「商家发货」。
 2. 打开两个环境，访问同一个测试站点，分别登录买家和商家账号。
 3. 正常关闭后再打开。只要网站会话仍然有效，就可以从上次的登录状态继续测试。
 
-上图使用演示数据。每个环境都有独立的本地数据目录，还可以分别设置语言、时区、代理和浏览器内核版本。启动专用浏览器需要有效授权和对应内核。
+上图使用演示数据。你可以为每个环境分别设置语言、时区、代理和浏览器内核版本。
 
 ## 接入本地 AI 助手
 

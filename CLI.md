@@ -6,8 +6,9 @@ the CLI use the same account and plan.
 
 ## Windows x64 quick start
 
-Choose the Windows x64 CLI installer (EXE) on the [download page](https://www.r0browser.com/download#cli-install).
-Check its SHA-256, run Setup, then open a **new** PowerShell window. Setup
+You can [run the CLI from source with Python 3.11](https://github.com/r0ysue/r0browser/blob/main/README.en.md#cli-quick-start).
+If you have the Windows x64 CLI installer (EXE), verify its SHA-256,
+run Setup, then open a **new** PowerShell window. Setup
 adds the CLI to your user PATH. No Python or desktop Manager is required.
 
 ```powershell
@@ -84,8 +85,8 @@ the explicit client exports such as `--format codex` in a trusted terminal.
 
 ## 中文快速入门
 
-Windows x64 用户可下载 CLI 安装器（EXE），核对 SHA-256 后双击安装。
-重新打开 PowerShell，运行 `r0browser init`，再运行 `r0browser open`。
+Windows x64 用户可以[用 Python 3.11 从源码运行 CLI](https://github.com/r0ysue/r0browser#cli-快速上手)。
+如果已有 CLI 安装器（EXE），核对 SHA-256 并安装后，重新打开 PowerShell，运行 `r0browser init`，再运行 `r0browser open`。
 初始化会复用管理器的登录状态和内核，也可选择邮箱登录、浏览器授权或注册。网页授权码仅可使用一次，须在两分钟内粘贴到本机终端。
 用 `info --quick` 快速查看本机状态，用 `doctor --full` 联网诊断，用 `cache clean --dry-run` 预览可释放的空间。
 也可完整解压 ZIP，在解压目录把命令中的 `r0browser` 换成 `.\r0browser.exe`。
@@ -93,4 +94,4 @@ Windows x64 用户可下载 CLI 安装器（EXE），核对 SHA-256 后双击安
 已有多个环境时，用 `list` 查询编号，再用 `open ID` 启动。
 使用 `--lang zh` 或设置 `$env:R0_LANG="zh"` 可切换到中文。
 
-[CLI guide](https://www.r0browser.com/docs/cli) · [Manager guide](https://www.r0browser.com/docs/manager)
+[Fingerprint checks](https://github.com/r0ysue/r0browser/blob/main/README.en.md#fingerprint-results) · [Manager guide](https://www.r0browser.com/docs)

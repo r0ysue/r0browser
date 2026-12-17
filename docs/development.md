@@ -17,9 +17,11 @@
 
 ## 从源码使用 CLI 和 Python
 
-在 Windows 上运行过 `.\setup-manager.ps1` 后，即可直接试用 CLI 和 Python SDK，无需构建 wheel。请在仓库根目录另开一个 PowerShell 窗口。按管理器的启动方式选择目录。
+在 Windows x64 上使用 CPython 3.11。只运行 CLI 和 Python SDK 时，在仓库根目录执行 `.\setup-manager.ps1 -SkipFrontend` 即可，无需 Node.js 或构建 wheel。已经运行过完整的 `.\setup-manager.ps1` 可以跳过此步。
 
-- **官网下载的桌面版**默认使用当前用户目录。跳过下面两行目录设置，直接执行后面的 Python 命令。
+请在仓库根目录打开 PowerShell。按管理器的启动方式选择目录。
+
+- **单独使用 CLI 或使用官网下载的桌面版**时，默认使用当前用户目录。跳过下面两行目录设置，直接执行后面的 Python 命令。
 - **通过 `.\start-manager.ps1` 启动的源码版**默认使用仓库下的开发目录，先执行下面两行。如启动时指定了其他路径，请改成相同的路径。
 
 ```powershell
