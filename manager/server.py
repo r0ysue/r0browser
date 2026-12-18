@@ -39,6 +39,7 @@ from urllib.parse import urlparse
 from urllib import request as urlrequest
 from zoneinfo import ZoneInfo
 from cloud import CloudAccount
+from network_check import manager_report as network_report
 from cdp_channel import BrowserChannel, DevToolsChannelError
 from kernel_manager import KernelManager
 from kernel_launch import kernel_launch_command, wait_for_cdp_endpoint
@@ -5849,6 +5850,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
+        # The fixed-target network check has no account or worker state. Never hold the
+        # lifecycle or account lock while waiting on the network.
+        if self.path == '/api/cloud/network-check' and not SHUTTING_DOWN:
+            return self._post()
         # Serialize shutdown with UI and MCP mutations, including worker creation.
         with LIFECYCLE_LOCK:
             if SHUTTING_DOWN:
@@ -5877,6 +5882,12 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(size) or '{}')
             if not isinstance(body, dict):
                 raise ValueError('请求格式错误')
+            if self.path == '/api/cloud/network-check':
+                if body:
+                    raise ValueError('请求格式错误')
+                if cloud.mode != 'online':
+                    raise ValueError('本地模式无需检测云端网络。')
+                return self.reply(network_report(DATA / 'logs'))
             if self.path == '/api/manager/shutdown':
                 if not MCP_TOKEN or not hmac.compare_digest(
                     self.headers.get('r0-api-key', ''), MCP_TOKEN

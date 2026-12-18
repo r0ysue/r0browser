@@ -110,6 +110,47 @@ class LoginRecoveryUITests(harness.KernelNavigationTests):
         expect(self.page.get_by_role('heading', name='浏览器环境', level=1)).to_be_visible()
         expect(heading).to_have_count(0)
 
+    def test_network_check_before_sign_in_is_independent_of_the_form(self):
+        self.cloud_session = {'signed_in': False, 'required': True, 'mode': 'online'}
+        self.page.reload()
+        calls = []
+
+        def respond(route):
+            calls.append((route.request.method, route.request.post_data))
+            route.fulfill(json={
+                'state': 'failed', 'advice': '请核对电脑时间。',
+                'steps': [
+                    {'name': 'DNS 解析', 'id': 'dns', 'detail': 'IPv4', 'ms': 2, 'state': 'ok'},
+                    {'name': 'TLS 握手与证书', 'id': 'tls', 'detail': 'certificate has expired', 'ms': 23, 'state': 'failed'},
+                    {'name': '云端服务', 'id': 'api', 'detail': '未检测', 'ms': None, 'state': 'skipped'},
+                ],
+                'verified': False, 'verify_code': 10, 'host': 'api.r0browser.com',
+                'checked_at': '2026-12-18T08:00:00Z', 'error': 'certificate has expired',
+                'chain': [{'name': 'Test CA', 'issuer': 'Test Root', 'validity': '已过期',
+                           'expires': '2026-12-10T08:00:00Z'}],
+                'path': 'logs/network-check.txt', 'report': 'Fixture certificate report',
+            })
+
+        self.page.route('**/api/cloud/network-check', respond)
+        self.page.get_by_label('邮箱地址').fill('fixture@example.invalid')
+        self.page.get_by_placeholder('请输入密码').fill('sample password')
+        self.page.get_by_role('button', name='网络检测', exact=True).click()
+        dialog = self.page.get_by_role('dialog', name='登录服务网络检测')
+        expect(dialog.locator('.network-status strong')).to_have_text('证书已过期')
+        expect(dialog.locator('.network-steps .failed')).to_contain_text('TLS')
+        expect(dialog.locator('.network-steps .skipped')).to_contain_text('未检测')
+        expect(dialog.locator('li.bad')).to_contain_text('Test CA')
+        dialog.get_by_text('查看完整报告').click()
+        expect(dialog.locator('pre')).to_have_text('Fixture certificate report')
+        self.page.evaluate("navigator.clipboard.writeText = async text => {window.copied = text}")
+        dialog.get_by_role('button', name='复制报告').click()
+        expect(dialog.get_by_text('已复制报告')).to_be_visible()
+        self.assertEqual(self.page.evaluate('window.copied'), 'Fixture certificate report')
+        dialog.get_by_role('button', name='关闭').click()
+        expect(self.page.get_by_placeholder('请输入密码')).to_have_value('sample password')
+        self.assertEqual(calls, [('POST', '{}')])
+        self.assertNotIn(('POST', '/api/cloud/login'), self.calls)
+
     def test_confirmed_expiration_shows_login_after_temporary_failure(self):
         self.cloud_session = CLOUD_UNREACHABLE
         self.page.clock.fast_forward(30_000)

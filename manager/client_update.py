@@ -57,13 +57,13 @@ ACTIVE = ('queued', 'downloading', 'verifying', 'installing')
 
 def version_key(value):
     if not isinstance(value, str) or not re.fullmatch(
-        r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)', value
+        r'(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2,3}', value
     ):
-        raise ValueError('客户端版本号必须为三段数字，例如 0.1.3')
+        raise ValueError('客户端版本号必须为三段或四段数字，例如 0.1.4 或 0.1.4.1')
     parts = tuple(map(int, value.split('.')))
     if max(parts) > 65535:
         raise ValueError('客户端版本号超出范围')
-    return parts
+    return parts + (0,) if len(parts) == 3 else parts
 
 
 def select_release(rows, current_version, origin):
@@ -266,7 +266,7 @@ class ClientUpdater:
             raise ValueError('客户端安装包大小校验失败，请重新下载')
         if KernelManager._sha256_file(target) != release['sha256']:
             raise ValueError('客户端安装包 SHA-256 校验失败，请重新下载')
-        if self.version_reader(target) != release['version'] + '.0':
+        if self.version_reader(target) != '.'.join(map(str, version_key(release['version']))):
             raise ValueError('客户端安装包文件版本与发布版本不一致')
 
     def _download(self, job_id, release, target):

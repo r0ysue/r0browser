@@ -1,4 +1,5 @@
 import CloudModeSwitcher from "./CloudModeSwitcher";
+import NetworkCheck from "./NetworkCheck";
 import { t as tr, useLanguage, LanguageSwitcher } from "./i18n";
 import { RegistrationTrialNotice, trialExpiry } from "./RegistrationTrialNotice";
 import React, { useEffect, useRef, useState } from "react";
@@ -20,6 +21,7 @@ const SESSION_TIMEOUT_MS = 35_000;
 const SESSION_CHECK_ERROR = "暂时无法验证登录状态，请重试。";
 
 type Session = {
+  mode?: string;
   signed_in: boolean;
   required: boolean;
   error?: string;
@@ -32,7 +34,11 @@ type TrialDetails = { hours: number; connection_limit: number };
 type RegistrationResult = {
   registration_trial?: TrialDetails & { expires_at: string };
 };
-async function request<T = Session>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T = Session>(
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await fetch(
     "/api/cloud/" + path,
     body === undefined
@@ -551,18 +557,18 @@ export default function LoginGate({
                     ? tr("注册完成后即可登录管理器")
                     : tr("登录后自动登记当前设备")}
               </p>
+            </form>
+          )}
 
-              {formError && (
-                <button
-                  className="login-retry"
-                  type="button"
-                  disabled={busy || checking}
-                  onClick={retrySessionCheck}
-                >
+          {(showLoginForm || connectionError) && (
+            <div className="login-support">
+              {showLoginForm && formError && (
+                <button type="button" disabled={busy || checking} onClick={retrySessionCheck}>
                   {tr("重新检查连接")}
                 </button>
               )}
-            </form>
+              {session?.mode !== "local" && <NetworkCheck disabled={busy || sending} />}
+            </div>
           )}
 
           {showLoginForm && (

@@ -110,7 +110,8 @@ def installation_check(root, resources, version, version_reader):
         target = executable
     else:
         target = executable / 'Contents' / 'MacOS' / 'R0Browser'
-    if version_reader(target) != version + '.0':
+    expected = version + '.0' if version.count('.') == 2 else version
+    if version_reader(target) != expected:
         raise ValueError('程序与资源版本不一致')
     frontend = resources / 'manager' / 'dist'
     html = (frontend / 'index.html').read_text(encoding='utf-8')

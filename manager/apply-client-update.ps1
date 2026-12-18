@@ -15,7 +15,7 @@ try {
     # Decode as UTF-8 explicitly. Get-Content without -Encoding uses the system
     # ANSI code page, which corrupts a non-ASCII installation path.
     $update = [IO.File]::ReadAllText($requestFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
-    if ($update.sha256 -notmatch '^[a-f0-9]{64}$' -or $update.version -notmatch '^\d+\.\d+\.\d+$' -or
+    if ($update.sha256 -notmatch '^[a-f0-9]{64}$' -or $update.version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$' -or
         $update.port -lt 1 -or $update.port -gt 65535) { throw 'Invalid update request.' }
     $installer = [IO.Path]::GetFullPath($update.installer)
     $expectedInstaller = Join-Path (Split-Path -Parent $PSScriptRoot) ($update.sha256 + '.exe')
@@ -44,7 +44,8 @@ try {
     if ($packageStream.Length -ne $update.size -or $hash -ne $update.sha256) { throw 'Installer integrity check failed.' }
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($installer)
     $fileVersion = '{0}.{1}.{2}.{3}' -f $info.FileMajorPart,$info.FileMinorPart,$info.FileBuildPart,$info.FilePrivatePart
-    if ($fileVersion -ne ($update.version + '.0')) { throw 'Installer version check failed.' }
+    $expectedVersion = if ($update.version.Split('.').Length -eq 3) { $update.version + '.0' } else { $update.version }
+    if ($fileVersion -ne $expectedVersion) { throw 'Installer version check failed.' }
     if ($info.FileDescription.Trim() -ne 'R0Browser Current-User Setup') {
         throw 'Only current-user installer packages are supported. Legacy administrator installers are refused; no elevation will be requested.'
     }

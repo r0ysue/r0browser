@@ -72,9 +72,12 @@ class ClientUpdateTests(unittest.TestCase):
             self.updater.thread.join(5)
         self.assertEqual(self.updater.state()['job']['status'], 'ready')
 
-    def test_numeric_version_order_and_strict_three_part_versions(self):
+    def test_numeric_version_order_and_optional_windows_revision(self):
         self.assertGreater(version_key('0.1.10'), version_key('0.1.9'))
-        for value in ('0.1', '0.1.2-beta', '0.01.2', '-1.0.0', '1.2.3.4', '65536.0.0', None):
+        self.assertEqual(version_key('0.1.4'), version_key('0.1.4.0'))
+        self.assertLess(version_key('0.1.4'), version_key('0.1.4.1'))
+        self.assertLess(version_key('0.1.4.1'), version_key('0.1.5'))
+        for value in ('0.1', '0.1.2-beta', '0.01.2', '-1.0.0', '1.2.3.4.5', '65536.0.0', '0.1.4.65536', None):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 version_key(value)
 

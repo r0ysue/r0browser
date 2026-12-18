@@ -197,6 +197,9 @@ class LifecycleTests(unittest.TestCase):
             (dist / 'index.html').write_text('<script src="/assets/app.js"></script>')
             (dist / 'assets/app.js').write_text('test')
             installation_check(root, root / '_internal', '0.1.2', lambda _: '0.1.2.0')
+            installation_check(root, root / '_internal', '0.1.4.1', lambda _: '0.1.4.1')
+            with self.assertRaises(ValueError):
+                installation_check(root, root / '_internal', '0.1.4.1', lambda _: '0.1.4.0')
             with self.assertRaises(ValueError):
                 installation_check(root, root / '_internal', '0.1.2', lambda _: '0.1.1.0')
             (dist / 'assets/app.js').unlink()

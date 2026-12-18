@@ -3,12 +3,13 @@
 import json
 import os
 import platform
+import ssl
 import threading
 import time
 import uuid
 from pathlib import Path
 from urllib import request, error, parse
-from auth_network_log import AuthNetworkLog
+from auth_network_log import AUTH_PATHS, AuthNetworkLog
 from platform_compat import IS_WINDOWS, IS_MACOS, IS_LINUX, KERNEL_PLATFORM_ID
 from denial import describe as describe_denial
 from entitlement_cache import EntitlementCache, key_digest
@@ -232,6 +233,13 @@ class CloudAccount:
             raise failure from None
         except (error.URLError, TimeoutError, OSError) as exc:
             network_failure = exc
+            reason = exc.reason if isinstance(exc, error.URLError) else exc
+            if path in AUTH_PATHS and isinstance(reason, ssl.SSLCertVerificationError):
+                message = {
+                    9: '云端连接的证书尚未生效，请核对电脑日期和时间。',
+                    10: '云端连接的证书已过期，请核对电脑日期和时间。',
+                }.get(getattr(reason, 'verify_code', None), '云端连接的证书校验失败。')
+                raise CloudUnreachable(message) from None
             raise CloudUnreachable('无法连接云端服务，请检查网络后重试') from None
         except (UnicodeError, json.JSONDecodeError):
             outcome = 'invalid_json'
