@@ -1,6 +1,6 @@
 # R0Browser 管理器
 
-桌面版 0.2.1。界面使用 React 和 Vite，Python 在本机提供管理 API、Agent 工作台和静态页面。开发时直接使用本目录中的 Python 源码，不依赖已安装的 R0Browser SDK，也无需本地运行官网或 Java 工程。
+桌面版 0.2.2。界面使用 React 和 Vite，Python 在本机提供管理 API、「AI & 自动化」功能和静态页面。开发时直接使用本目录中的 Python 源码，不依赖已安装的 R0Browser SDK，也无需本地运行官网或 Java 工程。
 
 ## 启动管理器
 

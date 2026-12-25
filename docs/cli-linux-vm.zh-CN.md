@@ -122,7 +122,7 @@ r0browser list --status running
 r0browser log list --limit 5
 ```
 
-确认同一个编号先变成 `stopped`，改备注后能搜到，再次启动后为 `running`。可在这时按 [Agent 接入步骤](cli.zh-CN.md#agent-工作台) 操作。
+确认同一个编号先变成 `stopped`，改备注后能搜到，再次启动后为 `running`。可在这时按 [AI & 自动化接入步骤](cli.zh-CN.md#ai-automation) 操作。
 
 ## 7. 释放名额并退出
 

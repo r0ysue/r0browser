@@ -1,6 +1,6 @@
 # 本地构建与验收
 
-本仓库可独立运行 **管理器 0.2.1**，也可以构建 **Python、JavaScript 和 .NET SDK 0.3.2**。管理器的 React 界面和 Python 本地服务都在 [manager/](../manager/)。Python SDK 和 CLI 复用这份服务代码。构建不需要检出其他 R0Browser 工程。
+本仓库可独立运行 **管理器 0.2.2**，也可以构建 **Python、JavaScript 和 .NET SDK 0.3.2**。管理器的 React 界面和 Python 本地服务都在 [manager/](../manager/)。Python SDK 和 CLI 复用这份服务代码。构建不需要检出其他 R0Browser 工程。
 
 ## 运行管理器
 

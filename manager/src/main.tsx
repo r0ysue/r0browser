@@ -2,6 +2,7 @@ import CloudModeSwitcher from "./CloudModeSwitcher";
 import { t as tr, useLanguage, dateLocale, LanguageSwitcher, initializeLanguage } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { watchManagerBuild } from "./uiVersion";
 import {
   Monitor,
   Network,
@@ -46,7 +47,7 @@ import CloudAccount from "./CloudAccount";
 import AccountKey from "./AccountKey";
 import BillingCenter from "./BillingCenter";
 import LoginGate from "./LoginGate";
-import AgentWorkbench from "./AgentWorkbench";
+import AIAutomation from "./AIAutomation";
 import KernelManager from "./KernelManager";
 import ClientUpdater, { ClientUpdateNotice } from "./ClientUpdater";
 import ManagerShell from "./ManagerShell";
@@ -249,7 +250,7 @@ const nav = [
   { name: "代理管理", icon: Network },
   { name: "分组管理", icon: Folder },
   { name: "运行日志", icon: ScrollText },
-  { name: "Agent 工作台", icon: Bot },
+  { name: "AI & 自动化", icon: Bot },
   { name: "费用中心", icon: Layers },
   { name: "设置", icon: Settings },
 ];
@@ -442,7 +443,7 @@ function App({
   const [welcome, setWelcome] = useState(trialWelcome);
   useEffect(() => {
     if (page !== "个人中心") setWelcome(false);
-    if (page === "个人中心" || page === "Agent 工作台") window.scrollTo(0, 0);
+    if (page === "个人中心" || page === "AI & 自动化") window.scrollTo(0, 0);
   }, [page]);
   const [focusKernelProgress, setFocusKernelProgress] = useState(false);
   const [launchKernelJobIds, setLaunchKernelJobIds] = useState<string[]>([]);
@@ -1529,8 +1530,8 @@ function App({
                       ? tr("按用途组织环境，让日常切换更轻松。")
                       : page === "运行日志"
                         ? tr("查看环境的创建、启动、关闭与异常记录。")
-                        : page === "Agent 工作台"
-                          ? tr("检查本机 CLI 授权，将浏览器任务交给 Agent。")
+                        : page === "AI & 自动化"
+                          ? tr("用同一个 API Key，让 Agent 通过 CLI 操作浏览器。")
                           : page === "个人中心"
                             ? tr("管理账号、API Key 和套餐授权。")
                             : tr("本地运行，数据由你掌握。")}
@@ -2175,16 +2176,16 @@ function App({
             </section>
           )}
 
-          {(page === "Agent 工作台" || page === "个人中心") && user.id && (
+          {(page === "AI & 自动化" || page === "个人中心") && user.id && (
             <AccountKey
               key={page}
               userId={user.id}
               welcome={page === "个人中心" && welcome}
-              agent={page === "Agent 工作台"}
+              agent={page === "AI & 自动化"}
               onBilling={openBilling}
             />
           )}
-          {page === "Agent 工作台" && <AgentWorkbench onNotify={notify} />}
+          {page === "AI & 自动化" && <AIAutomation onNotify={notify} />}
 
           {page === "费用中心" && <BillingCenter />}
           {page === "个人中心" && <CloudAccount onSessionChange={onSessionChange} />}
@@ -2208,12 +2209,12 @@ function App({
                 <dd>{tr("使用本机密钥加密，仅当前用户可解密")}</dd>
                 <dt>{tr("环境数据")}</dt>
                 <dd>{tr("独立用户目录；删除环境记录时保留磁盘数据")}</dd>
-                <dt>{tr("Agent 工作台")}</dt>
+                <dt>{tr("AI & 自动化")}</dt>
                 <dd>
                   {tr("本机 AI 与 CLI 共用 R0_API_KEY，浏览器会话按环境隔离。")}
-                  <button className="secondary settings-link" onClick={() => setPage("Agent 工作台")}>
+                  <button className="secondary settings-link" onClick={() => setPage("AI & 自动化")}>
                     <Bot size={14} />
-                    {tr("打开 Agent 工作台")}
+                    {tr("打开 AI & 自动化")}
                   </button>
                 </dd>
                 <dt>{tr("官方网站")}</dt>
@@ -2274,7 +2275,7 @@ function App({
       >
         <h2 id="exit-title">{tr("确定退出登录？")}</h2>
         <p id="exit-description">
-          {tr("退出后将返回登录页，再次进入工作台需要重新登录。已打开的浏览器环境会继续运行。")}
+          {tr("退出后将返回登录页，再次使用管理器需要重新登录。已打开的浏览器环境会继续运行。")}
         </p>
         {exitError && (
           <p className="cloud-error" role="alert">
@@ -3369,6 +3370,7 @@ function Empty({ title, description }: { title: string; description: string }) {
     </div>
   );
 }
+watchManagerBuild();
 initializeLanguage().then(() =>
   createRoot(document.getElementById("root")!).render(
     <ManagerShell>

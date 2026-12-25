@@ -1,6 +1,6 @@
 # R0Browser CLI 使用指南
 
-[项目首页](../README.md) · [English](../CLI.md) · [Windows](#windows) · [Linux](#linux) · [首次运行](#首次运行) · [Agent 工作台](#agent-工作台) · [命令速查](#命令速查) · [排错](#排错)
+[项目首页](../README.md) · [English](../CLI.md) · [Windows](#windows) · [Linux](#linux) · [首次运行](#首次运行) · [AI & 自动化](#ai-automation) · [命令速查](#命令速查) · [排错](#排错)
 
 CLI 0.3.2 可以单独使用，也可以和桌面管理器共用环境。可先安装官网版并离线自检，再配置授权并下载浏览器内核。只运行命令行无需安装 Node.js、.NET 或桌面版。
 
@@ -285,7 +285,11 @@ r0browser list --search QA-verified
 
 先停止再编辑。`--wait` 等待操作完成，最后用 `list` 核对状态。对已停止的环境使用 `r0browser open ID --headless` 或 `r0browser open https://example.com --profile CLI-Quickstart`，启动参数只影响这一次。
 
-## Agent 工作台
+<a id="ai-automation"></a>
+
+## AI & 自动化
+
+第一次使用请先看 [AI & 自动化快速开始](agent-quickstart.zh-CN.md)，按三步完成安装、授权和首次任务。
 
 在实际运行 Agent 的机器上配置 `R0_API_KEY`。准备好内核后，复制下方指令。可选导出 `SKILL.md`，内容不含 Key。
 
@@ -304,7 +308,7 @@ r0browser stop PROFILE_ID --wait --json
 
 `agent --json` 只读检查当前版本、授权和内核。检查 `schema_version` 为 `1`，授权状态为 `ready` 后再继续。将 `PROFILE_ID` 和 `SESSION_ID` 替换为实际返回值。输入敏感字段时使用 `browser fill --value-stdin`，避免把值写入进程参数。快照和截图可能包含网页隐私，请只分享需要的内容。
 
-本机会话按数据目录隔离，空闲 15 分钟后过期。每个环境同时允许一个 CLI 操作会话。工作台的暂停和接管在当前操作结束后生效。允许移交后，新对话使用同一 Key 和目录运行 `r0browser task resume TASK_ID --json`。取得新会话后先读取快照，旧会话失效。结束任务保留窗口，`stop` 关闭环境。
+本机会话按数据目录隔离，空闲 15 分钟后过期。每个环境同时允许一个 CLI 操作会话。「AI & 自动化」中的暂停和接管在当前操作结束后生效。允许移交后，新对话使用同一 Key 和目录运行 `r0browser task resume TASK_ID --json`。取得新会话后先读取快照，旧会话失效。结束任务保留窗口，`stop` 关闭环境。
 
 ## 日常操作
 
@@ -370,7 +374,7 @@ r0browser env export --ids ID --json
 | Linux 未出现窗口 | 检查是否使用了 `--headless`，可见窗口需要桌面显示服务。用 `r0browser install --print-path` 确认内核路径；命令可能先下载内核 |
 | 下载较慢或目录访问失败 | 用 `kernel check` 核对平台与版本，再检查网络及代理。WSL 与 Windows 的回环地址和代理配置可能不同 |
 | `SESSION_EXPIRED` | 确认环境仍在运行，重新连接并读取快照 |
-| `PROFILE_BUSY` | 当前环境已有任务，请到工作台暂停、接管或移交 |
+| `PROFILE_BUSY` | 当前环境已有任务，请到「AI & 自动化」暂停、接管或移交 |
 | `RESULT_UNKNOWN` | 先核对页面和操作结果，避免重复提交 |
 
 退出码 `0` 表示命令成功，`1` 表示运行失败或未满足使用条件，`2` 表示参数错误。PowerShell 看 `$LASTEXITCODE`，Bash 看 `$?`。`doctor --full --json` 失败时报告仍可能出现在标准输出。

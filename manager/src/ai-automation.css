@@ -1,0 +1,329 @@
+.ai-automation {
+  container-type: inline-size;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.agent-panel {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: white;
+  padding: 19px 22px;
+  min-width: 0;
+}
+.agent-panel header,
+.agent-panel footer,
+.agent-panel > header h2,
+.agent-more h2,
+.cli-guide-head h2,
+.agent-panel a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.agent-panel header {
+  justify-content: space-between;
+}
+.agent-start .agent-open-guide {
+  margin-right: auto;
+  color: #a42b64;
+  background: #fff4f8;
+  border-color: #f2cddd;
+  font-size: 13px;
+  padding: 7px 11px;
+}
+.cli-guide-dialog {
+  width: min(1100px, 94vw);
+  height: 87dvh;
+  padding: 0;
+  color: var(--color-text);
+  border: 1px solid var(--border-default);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 18px 64px #32182926;
+}
+.cli-guide-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.cli-guide-dialog::backdrop {
+  background: #331b2c5c;
+}
+.cli-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 14px 24px;
+}
+.cli-guide-dialog .cli-guide-head h2 {
+  font-size: 18px;
+}
+.cli-guide-head button {
+  border-radius: 9px;
+  padding: 7px;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+.cli-guide-scroll {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 24px 24px;
+}
+.cli-guide-scroll .cli-manual {
+  padding-top: 18px;
+}
+.agent-panel > header h2,
+.agent-more h2,
+.cli-guide-head h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.agent-panel p,
+.agent-panel time {
+  color: var(--color-text-muted);
+  line-height: 1.7;
+  font-size: 13px;
+  margin: 11px 0 0;
+  overflow-wrap: anywhere;
+}
+.agent-panel dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+  gap: 15px;
+  margin: 16px 0;
+}
+.agent-panel dt {
+  color: #886e81;
+  font-size: 12px;
+}
+.agent-panel dd {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 6px 0 0;
+}
+.agent-panel footer {
+  margin-top: 14px;
+}
+.agent-panel a {
+  text-decoration: none;
+}
+.agent-panel .primary {
+  font-size: 13px;
+  padding: 9px 15px;
+}
+.agent-panel footer code,
+.agent-panel .agent-prompt {
+  background: #fbf6fa;
+  color: #663d56;
+  border-radius: 8px;
+  padding: 11px 14px;
+  user-select: text;
+}
+.agent-panel code {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.agent-panel .agent-prompt {
+  font-size: 14px;
+  line-height: 1.8;
+  border-left: 3px solid var(--accent);
+}
+.agent-task {
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  padding-top: 14px;
+  font-size: 14px;
+}
+.agent-task time {
+  margin: 0;
+}
+.agent-start h2 svg,
+.agent-more summary svg {
+  color: #ae356e;
+}
+.agent-steps {
+  counter-reset: steps;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-steps li {
+  position: relative;
+  counter-increment: steps;
+  padding: 0 0 19px 39px;
+}
+.agent-steps li:last-child {
+  padding-bottom: 0;
+}
+.agent-steps li::before {
+  content: counter(steps);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fce8f1;
+  color: #a32c64;
+  font-size: 13px;
+  font-weight: 700;
+}
+.agent-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 31px;
+  bottom: 5px;
+  left: 12px;
+  border-left: 1px solid #edc2d6;
+}
+.agent-step-title,
+.agent-more summary,
+.agent-snippet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.agent-step-title {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.agent-steps h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 26px;
+}
+.agent-steps p {
+  margin-top: 5px;
+}
+.agent-steps .agent-result {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.agent-choice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border-radius: 10px;
+  background: #f8f2f6;
+  padding: 3px;
+}
+.agent-choice button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #765e70;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 7px;
+}
+.agent-choice button[aria-pressed="true"] {
+  color: #9f275e;
+  font-weight: 600;
+  border-color: #ecd4df;
+  background: #fff;
+  box-shadow: 0 1px 3px #8934580d;
+}
+.agent-panel .agent-docs,
+.agent-steps a {
+  width: fit-content;
+  color: #a42b64;
+  font-size: 13px;
+  gap: 4px;
+  font-weight: 600;
+}
+.agent-panel a:hover {
+  text-decoration: underline;
+}
+.agent-snippet {
+  justify-content: space-between;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #faf7fb;
+  margin-top: 8px;
+  padding: 9px 10px 9px 14px;
+  color: #493149;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.agent-snippet code {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  font-family: Consolas, monospace;
+}
+.agent-snippet button {
+  flex: none;
+  font-size: 13px;
+  user-select: none;
+}
+.agent-example {
+  background: #fff6fa;
+  border-color: #f4d3e3;
+}
+.agent-more {
+  padding-block: 15px;
+}
+.agent-more summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+}
+.agent-more summary::-webkit-details-marker {
+  display: none;
+}
+.agent-more summary span {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.agent-more summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 4px 4px;
+}
+.agent-more[open] summary::after {
+  transform: rotate(225deg);
+  margin-block: 4px 0;
+}
+.agent-more[open] header,
+.agent-more > h2 {
+  margin-top: 17px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.agent-more .agent-docs {
+  margin-top: 10px;
+}
+.agent-tasks.has-tasks {
+  order: -1;
+}
+@container (max-width: 640px) {
+  .agent-snippet {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .agent-steps li {
+    padding-left: 32px;
+  }
+  .agent-choice button {
+    padding: 5px 7px;
+  }
+
+  .agent-panel {
+    padding: 16px;
+  }
+  .agent-panel dl {
+    gap: 10px;
+  }
+}

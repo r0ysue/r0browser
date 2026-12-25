@@ -62,7 +62,7 @@ def add_commands(groups, out):
     auth = groups.add_parser('auth', help='Check R0_API_KEY')
     check = auth.add_subparsers(required=True).add_parser('status')
     check.set_defaults(run=lambda a, s: render(a, auth_status(s)))
-    task = groups.add_parser('task', help='Resume a task after approval in the workbench')
+    task = groups.add_parser('task', help='Resume a task after approval in AI & Automation')
     actions = task.add_subparsers(required=True)
     resume = actions.add_parser('resume')
     resume.add_argument('task_id')

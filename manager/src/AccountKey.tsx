@@ -276,13 +276,9 @@ export default function AccountKey({
         busy && <p>{t("正在读取 API Key…")}</p>
       )}
       {error && <p role="alert">{error}</p>}
-      {agent && (
+      {agent && info?.mcp_override && (
         <p>
-          {t(
-            info?.mcp_override
-              ? "上方为账号默认 Key，请确保管理器和 Agent 使用同一个 R0_API_KEY。"
-              : "在运行 Agent 的终端配置 R0_API_KEY，无需输入邮箱和密码。",
-          )}
+          {t("上方为账号默认 Key，请确保管理器和 Agent 使用同一个 R0_API_KEY。")}
         </p>
       )}
     </section>

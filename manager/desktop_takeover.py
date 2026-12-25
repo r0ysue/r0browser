@@ -20,6 +20,36 @@ def _older_version(candidate, current):
     return tuple(map(int, candidate.split('.'))) < tuple(map(int, current.split('.')))
 
 
+def refresh_manager_app(hwnd, pid, data, port):
+    """Send a browser refresh to one verified Windows app, never the active tab."""
+    if not IS_WINDOWS:
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    try:
+        args = psutil.Process(pid).cmdline()[1:]
+        if f'--app=http://127.0.0.1:{port}/' not in args:
+            return False
+        if not any(
+            f'--user-data-dir={data / folder}' in args
+            for folder in ('manager-ui-browser', 'manager-ui-kernel')
+        ):
+            return False
+        user32 = ctypes.windll.user32
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value != pid:
+            return False
+        post = user32.PostMessageW
+        post.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        # WM_APPCOMMAND / APPCOMMAND_BROWSER_REFRESH, with no global keyboard input.
+        return bool(post(hwnd, 0x0319, hwnd, 3 << 16))
+    except (OSError, psutil.Error):
+        return False
+
+
 def _listener_pid(port):
     return next(
         (

@@ -42,6 +42,25 @@ class DesktopTakeoverTests(unittest.TestCase):
         listener.start()
         process_api.start()
 
+    def test_refresh_requires_matching_app_profile_port_and_window_owner(self):
+        for folder in ('manager-ui-browser', 'manager-ui-kernel'):
+            self.process.cmdline.return_value = [
+                'chrome.exe', '--app=http://127.0.0.1:19740/',
+                f'--user-data-dir={self.data / folder}',
+            ]
+            with self.subTest(folder=folder), patch('ctypes.windll.user32') as user32:
+                def owner(hwnd, out):
+                    out._obj.value = self.process.pid
+
+                user32.GetWindowThreadProcessId.side_effect = owner
+                refresh = takeover.refresh_manager_app
+                self.assertFalse(refresh(101, 4242, self.data, self.port + 1))
+                self.assertFalse(refresh(101, 4242, self.data / 'other', self.port))
+                self.assertFalse(refresh(101, 9999, self.data, self.port))
+                user32.PostMessageW.assert_not_called()
+                self.assertTrue(refresh(101, 4242, self.data, self.port))
+                user32.PostMessageW.assert_called_once_with(101, 0x0319, 101, 3 << 16)
+
     def write_startup_record(self, **changes):
         record = {
             **self.peer,

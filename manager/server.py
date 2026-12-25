@@ -5437,6 +5437,15 @@ async def worker(pid):
         )
 
 
+# Vite puts the content hashes of the entry script and styles in index.html.
+# Include the release as well, since an upgrade may only change the service.
+def ui_revision(index):
+    return hashlib.sha256(MANAGER_VERSION.encode() + b'\0' + index).hexdigest()
+
+
+UI_CHECKED = threading.Event()
+
+
 class Handler(BaseHTTPRequestHandler):
     AUTH_OPERATIONS = {
         '/api/cloud/register': 'register',
@@ -5525,6 +5534,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({'error': 'MCP 仅接受 POST JSON-RPC 请求'}, 405)
         if not self.trusted():
             return self.reply({'error': '拒绝外部来源'}, 403)
+        if self.path == '/api/ui-version':
+            try:
+                index = (MANAGER_RESOURCES / 'dist' / 'index.html').read_bytes()
+            except OSError:
+                return self.reply({'error': 'UI unavailable'}, 503)
+            UI_CHECKED.set()
+            return self.reply({'revision': ui_revision(index)})
         if self.path == '/api/locale':
             return self.reply({'language': ui_language().replace('_', '-')})
         if self.path == '/api/ui-window':
@@ -5626,6 +5642,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({'error': '文件不存在，请先构建前端'}, 404)
         data = file.read_bytes()
         self.send_response(200)
+        if file.name == 'index.html':
+            revision = ui_revision(data)
+            meta = f'<meta name="r0-ui-build" content="{revision}">'.encode()
+            data = data.replace(b'<head>', b'<head>' + meta, 1)
+            self.send_header('Cache-Control', 'no-store')
         # Windows registry MIME associations vary between destination PCs.
         # Serve bundled web assets with their standard types on every machine.
         asset_types = {
@@ -6524,7 +6545,21 @@ def request_manager_window(port, timeout=8, attempts=3):
     return {'ok': False, 'error': last_error}
 
 
-def open_manager_window(port):
+def refresh_legacy_window(port, handle):
+    # Clients through 0.2.1 do not check the page revision. Give newer pages
+    # time to reconnect on their own, then refresh ONLY our dedicated app.
+    if UI_CHECKED.wait(timeout=4) or SHUTTING_DOWN:
+        return
+    for hwnd, pid, own in manager_ui_windows():
+        if own and hwnd == handle:
+            from desktop_takeover import refresh_manager_app
+
+            if refresh_manager_app(hwnd, pid, DATA, port):
+                append_worker_diagnostic('manager_window_refreshed', stage='legacy_ui')
+            return
+
+
+def open_manager_window(port, *, startup=False):
     """Open the manager as a standalone window.
 
     macOS uses the bundled WKWebView host, so the client starts as a
@@ -6534,9 +6569,9 @@ def open_manager_window(port):
     """
     url = f'http://127.0.0.1:{port}/'
     if manager_ui_window_visible():
-        # The window is already open, so it is only put in front instead of
-        # opening a second one.
-        bring_manager_ui_to_front()
+        # A second click on this version must preserve the current page.
+        if bring_manager_ui_to_front() and startup and UI_WINDOW.get('hwnd'):
+            refresh_legacy_window(port, UI_WINDOW['hwnd'])
         return
     if UI_WINDOW.get('opening'):
         # A window host is on its way and the browser needs a moment to show
@@ -6748,7 +6783,9 @@ if __name__ == '__main__':
         )
         record_manager_event('MANAGER_START')
         if args.desktop:
-            threading.Timer(0.35, open_manager_window, args=(args.port,)).start()
+            threading.Timer(
+                0.35, open_manager_window, args=(args.port,), kwargs={'startup': True}
+            ).start()
         try:
             httpd.serve_forever()
         finally:

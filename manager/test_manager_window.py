@@ -21,6 +21,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.request import urlopen
 
 MANAGER_DIRECTORY = Path(__file__).resolve().parent
 if str(MANAGER_DIRECTORY) not in sys.path:
@@ -232,6 +233,74 @@ class ManagerWindowTest(unittest.TestCase):
                         with mock.patch.object(server.threading, 'Thread'):
                             server.open_manager_window(19740)
         launched.assert_called_once()
+
+    def test_entry_is_not_cached_and_tracks_release_and_asset_changes(self):
+        with tempfile.TemporaryDirectory() as tmp, (
+            server.ThreadingHTTPServer(('127.0.0.1', 0), server.Handler)
+        ) as httpd:
+            base = f'http://127.0.0.1:{httpd.server_port}'
+            dist = Path(tmp) / 'dist'
+            dist.mkdir()
+            entry = dist / 'index.html'
+            entry.write_bytes(b'<head><script src="/assets/app-a.js"></script></head>')
+            thread = server.threading.Thread(target=httpd.serve_forever, daemon=True)
+            thread.start()
+
+            def check_entry():
+                with urlopen(base + '/api/ui-version', timeout=5) as response:
+                    version = json.load(response)['revision']
+                    self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                with urlopen(base + '/', timeout=5) as response:
+                    self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                    self.assertIn(f'name="r0-ui-build" content="{version}"'.encode(), response.read())
+                return version
+
+            try:
+                with (
+                    mock.patch.object(server, 'MANAGER_RESOURCES', Path(tmp)),
+                    mock.patch.object(server, 'UI_CHECKED', server.threading.Event()),
+                    mock.patch.object(server, 'MANAGER_VERSION', '0.2.1'),
+                ):
+                    old = check_entry()
+                    self.assertTrue(server.UI_CHECKED.is_set())
+                    self.assertEqual(check_entry(), old)
+                    server.MANAGER_VERSION = '0.2.2'
+                    new = check_entry()
+                    self.assertNotEqual(new, old)
+                    entry.write_bytes(b'<head><script src="/assets/app-b.js"></script></head>')
+                    self.assertNotEqual(check_entry(), new)
+            finally:
+                httpd.shutdown()
+                thread.join(timeout=5)
+
+    def test_startup_refreshes_inherited_app_only_once(self):
+        server.UI_WINDOW.update(hwnd=101)
+        with (
+            mock.patch.object(server, 'manager_ui_window_visible', return_value=True),
+            mock.patch.object(server, 'bring_manager_ui_to_front', return_value=True),
+            mock.patch.object(server, 'refresh_legacy_window') as refresh,
+            mock.patch.object(server, 'launch_ui_window') as launch,
+        ):
+            server.open_manager_window(19740, startup=True)
+            server.open_manager_window(19740)
+            refresh.assert_called_once_with(19740, 101)
+            launch.assert_not_called()
+
+    def test_legacy_refresh_does_not_touch_tabs_other_windows_or_modern_ui(self):
+        windows = [(101, 4242, False), (102, 4243, True)]
+        with (
+            mock.patch.object(server, 'UI_CHECKED') as checked,
+            mock.patch.object(server, 'manager_ui_windows', return_value=windows),
+            mock.patch('desktop_takeover.refresh_manager_app', return_value=False) as refresh,
+        ):
+            checked.wait.return_value = False
+            server.refresh_legacy_window(19740, 101)
+            checked.wait.return_value = True
+            server.refresh_legacy_window(19740, 102)
+            refresh.assert_not_called()
+            checked.wait.return_value = False
+            server.refresh_legacy_window(19740, 102)
+            refresh.assert_called_once_with(102, 4243, server.DATA, 19740)
 
     def test_new_window_centers_and_fits_the_primary_work_area(self):
         def read_work_area(_action, _param, rect, _flags):

@@ -212,7 +212,9 @@ r0browser env check ID --json --output-dir ./reports
 
 Use a dedicated test profile. This command navigates an existing tab to BrowserScan and LeakDig, reports page readings and site results, and attempts to save screenshots. The default wait budget is 300 seconds per site. Site results may be incomplete or unavailable. A successful command alone does not mean the sites reported a particular score. Redact IP addresses and other personal information before sharing reports or screenshots.
 
-### Agent workbench
+<a id="ai-automation"></a>
+
+### AI & Automation
 
 Give the following instructions to an agent that can run commands on the same machine.
 
@@ -229,7 +231,7 @@ r0browser browser snapshot --session SESSION_ID --json
 r0browser stop PROFILE_ID --wait --json
 ```
 
-Check schema version 1 and a ready authorization state. Substitute IDs from preceding commands. Use `browser fill --value-stdin` for sensitive input. A profile has one CLI session at a time, expiring after 15 idle minutes. Pause or take over from the Agent workbench. After handoff approval, run `r0browser task resume TASK_ID --json` in the new chat with the same key and data directory. Inspect the page before continuing. Ending the task preserves the window.
+Check schema version 1 and a ready authorization state. Substitute IDs from preceding commands. Use `browser fill --value-stdin` for sensitive input. A profile has one CLI session at a time, expiring after 15 idle minutes. Pause or take over in **AI & Automation**. After handoff approval, run `r0browser task resume TASK_ID --json` in the new chat with the same key and data directory. Inspect the page before continuing. Ending the task preserves the window.
 
 ## Python SDK
 

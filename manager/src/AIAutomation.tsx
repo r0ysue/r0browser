@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useState, useRef } from "react";
-import {
-  ArrowUpRight,
-  Clipboard,
-  Download,
-  RefreshCw,
-  Terminal,
-} from "lucide-react";
+import { ArrowUpRight, Clipboard, Download, RefreshCw, Terminal } from "lucide-react";
 import { t } from "./i18n";
-import "./agent-workbench.css";
+import AgentQuickstart from "./AgentQuickstart";
+import "./ai-automation.css";
 
 const instruction =
   "用 R0Browser 操作浏览器。先运行 r0browser agent --json 检查授权与能力，按需运行 r0browser agent describe 操作名 --json 查询参数。优先复用我指定的环境，不要输出密钥。创建环境、付款、发布或删除前先向我确认。";
@@ -54,7 +49,7 @@ async function request<T>(path: string, body?: object): Promise<T> {
   return data;
 }
 
-export default function AgentWorkbench({
+export default function AIAutomation({
   onNotify,
 }: {
   onNotify: (message: string, bad?: boolean) => void;
@@ -64,7 +59,6 @@ export default function AgentWorkbench({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [setup, setSetup] = useState(false);
   const prompt = t(instruction);
   const notify = useRef(onNotify);
   notify.current = onNotify;
@@ -113,9 +107,7 @@ export default function AgentWorkbench({
   async function change(task: Task, action: Control) {
     if (
       action === "handoff" &&
-      !window.confirm(
-        t("允许同一台机器上使用相同 Key 的新对话接管任务？原会话将停止操作。"),
-      )
+      !window.confirm(t("允许同一台机器上使用相同 Key 的新对话接管任务？原会话将停止操作。"))
     )
       return;
     setBusy(true);
@@ -131,8 +123,10 @@ export default function AgentWorkbench({
     try {
       await navigator.clipboard.writeText(value);
       onNotify(t("已复制"));
+      return true;
     } catch {
       onNotify(t("复制失败，请手动选择并复制"), true);
+      return false;
     }
   }
   function exportSkill() {
@@ -140,9 +134,7 @@ export default function AgentWorkbench({
       "---\nname: r0browser\ndescription: Operate a browser through the local R0Browser CLI.\n---\n\n" +
       prompt +
       "\n";
-    const url = URL.createObjectURL(
-      new Blob([text], { type: "text/markdown;charset=utf-8" }),
-    );
+    const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = "SKILL.md";
@@ -150,15 +142,26 @@ export default function AgentWorkbench({
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
   const install = status && !status.compatible;
-  const configure = status && !install && status.auth !== "api_key";
   return (
-    <section className="agent-workbench">
-      <article className="agent-panel">
+    <section className="ai-automation">
+      <AgentQuickstart copy={copy} prompt={prompt} />
+      <details className="agent-panel agent-more" open={status?.auth === "mismatch"}>
+        <summary>
+          <Terminal size={17} />
+          {t("本机检测与进阶用法")}
+          <span>
+            {status &&
+              (status.auth === "mismatch"
+                ? t("密钥不匹配")
+                : !status.cli_installed
+                  ? t("未在 PATH 中找到")
+                  : install
+                    ? t("需要升级")
+                    : "CLI " + status.cli_version)}
+          </span>
+        </summary>
         <header>
-          <h2>
-            <Terminal size={18} />
-            {t("本机运行环境")}
-          </h2>
+          <h2>{t("本机运行环境")}</h2>
           <button className="secondary" disabled={checking} onClick={refresh}>
             <RefreshCw size={14} />
             {t("重新检测")}
@@ -172,8 +175,7 @@ export default function AgentWorkbench({
                 ? "—"
                 : !status.cli_installed
                   ? t("未在 PATH 中找到")
-                  : (status.cli_version || "CLI") +
-                    (install ? " · " + t("需要升级") : "")}
+                  : (status.cli_version || "CLI") + (install ? " · " + t("需要升级") : "")}
             </dd>
           </div>
           <div>
@@ -193,65 +195,47 @@ export default function AgentWorkbench({
             <dd>{!status ? "—" : status.kernel_version || t("未安装")}</dd>
           </div>
         </dl>
-        <p>
-          {t(
-            "这里只检测管理器所在的电脑。请在 Agent 实际运行的终端执行只读自检。",
-          )}
-        </p>
+        <p>{t("这里只检测管理器所在的电脑。请在 Agent 实际运行的终端执行只读自检。")}</p>
         <footer>
           <code>r0browser agent --json</code>
-          <button
-            className="secondary"
-            onClick={() => copy("r0browser agent --json")}
-          >
+          <button className="secondary" onClick={() => copy("r0browser agent --json")}>
             {t("复制自检命令")}
           </button>
           {install && (
             <a
               className="primary"
-              href="https://www.r0browser.com/docs/cli"
+              href="https://www.r0browser.com/download#cli-install"
               target="_blank"
               rel="noreferrer"
             >
               {t("安装或更新 CLI")} <ArrowUpRight size={14} />
             </a>
           )}
-          <button
-            className={configure ? "primary" : "secondary"}
-            aria-expanded={setup}
-            onClick={() => setSetup(!setup)}
-          >
-            {t("配置本机")}
-          </button>
         </footer>
-        {setup && (
-          <p className="agent-guide">
-            {t(
-              "在运行 CLI 的用户环境变量中添加 R0_API_KEY，值为上方复制的 Key。重新打开终端和 Agent，运行 r0browser auth status --json。首次使用请运行 r0browser init --json 准备内核。不要将 Key 粘贴到聊天中。",
-            )}
-          </p>
-        )}
-      </article>
-      <article className="agent-panel">
-        <header>
-          <h2>{t("交给 Agent")}</h2>
-        </header>
+        <a
+          className="agent-docs"
+          href="https://www.r0browser.com/docs/cli"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("在官网阅读 CLI 文档")} <ArrowUpRight size={14} />
+        </a>
+        <h2>{t("通用 Agent 指令")}</h2>
         <p className="agent-prompt">{prompt}</p>
         <footer>
-          <button
-            className={install || configure ? "secondary" : "primary"}
-            onClick={() => copy(prompt)}
-          >
+          <button className="secondary" onClick={() => copy(prompt)}>
             <Clipboard size={15} />
-            {t("复制 Agent 指令")}
+            {t("复制通用指令")}
           </button>
           <button className="secondary" onClick={exportSkill}>
             <Download size={15} />
             {t("导出 SKILL.md")}
           </button>
         </footer>
-      </article>
-      <article className="agent-panel">
+      </details>
+      <article
+        className={"agent-panel agent-tasks" + (tasks.length || error ? " has-tasks" : "")}
+      >
         <header>
           <h2>
             {t("浏览器任务")} · {tasks.length}
@@ -262,11 +246,7 @@ export default function AgentWorkbench({
           <p>{t("暂无任务。Agent 连接浏览器后，可在这里暂停或接管。")}</p>
         )}
         {tasks.length > 0 && (
-          <p>
-            {t(
-              "暂停或接管会阻止后续操作。结束任务会断开 Agent，保留浏览器窗口。",
-            )}
-          </p>
+          <p>{t("暂停或接管会阻止后续操作。结束任务会断开 Agent，保留浏览器窗口。")}</p>
         )}
         {tasks.map((task) => (
           <div className="agent-task" key={task.task_id}>
@@ -274,9 +254,7 @@ export default function AgentWorkbench({
               <strong>
                 {t(labels[task.state])} · {task.last_action}
               </strong>
-              <time>
-                {new Date(task.updated_at * 1000).toLocaleTimeString()}
-              </time>
+              <time>{new Date(task.updated_at * 1000).toLocaleTimeString()}</time>
             </header>
             <p>
               {t("环境")} {task.profile_id} · {t("任务")} {task.task_id}
@@ -306,9 +284,7 @@ export default function AgentWorkbench({
                   className="primary"
                   onClick={() =>
                     copy(
-                      t(
-                        "在同一终端执行以下命令，先读取页面快照并向我确认下一步。",
-                      ) +
+                      t("在同一终端执行以下命令，先读取页面快照并向我确认下一步。") +
                         "\nr0browser task resume " +
                         task.task_id +
                         " --json",

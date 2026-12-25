@@ -121,11 +121,11 @@ The screenshot uses sample data. You can choose the language, time zone, proxy a
 
 ## Connect a local AI assistant
 
-Open the **Agent workbench** and copy these instructions for an assistant that can run local commands.
+Open **AI & Automation** in the manager and copy these instructions for an assistant that can run local commands.
 
 > Use R0Browser. Run r0browser agent --json to check access and capabilities, then r0browser agent describe OPERATION --json for parameters. Reuse the profile I specify. Never print secrets. Ask before creating profiles, paying, publishing or deleting.
 
-Pause or take over tasks in Manager. To resume in another conversation, approve handoff and copy the handoff instructions. See the [CLI reference](CLI.md#agent-workbench).
+Pause or take over tasks in Manager. To resume in another conversation, approve handoff and copy the handoff instructions. See the [CLI reference](CLI.md#ai-automation).
 
 ## Read open tabs with Python
 

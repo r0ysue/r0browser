@@ -102,7 +102,7 @@ def _secret(server, key, nonce):
 
 
 def _manager_secret(server, nonce):
-    # Avoid revealing the default key on every workbench poll. The cached proof is
+    # Avoid revealing the default key on every task status poll. The cached proof is
     # specific to this runtime, account and local session, never an account credential.
     with server.cloud.lock:
         data = server.cloud.load()
