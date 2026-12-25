@@ -1,0 +1,98 @@
+.account-key {
+  margin-bottom: 22px;
+  padding: 22px 26px;
+  background: linear-gradient(115deg, #fff 15%, #fff7fc 60%, #f5f1ff);
+  border: 1px solid #edb5d2;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px #8c33680a;
+  container-type: inline-size;
+}
+.account-key-agent {
+  max-width: 1050px;
+}
+.account-key-title,
+.account-key-actions,
+.account-key-plan span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.account-key-title > svg {
+  color: #ae356e;
+}
+.account-key-title h2 {
+  font-size: 18px;
+}
+.account-key-title span {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  color: #92411e;
+  background: #fff0db;
+}
+.account-key-title span.key-active {
+  color: #136552;
+  background: #dff7ed;
+}
+.account-key-title button {
+  margin-left: auto;
+}
+.account-key-body {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(235px, 32%);
+  align-items: center;
+  gap: 24px;
+}
+.account-key-body strong {
+  font-size: 14px;
+}
+.account-key-body code {
+  display: block;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  background: #ffffffdc;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: #632745;
+  font:
+    600 15px/1.45 Consolas,
+    monospace;
+  user-select: all;
+}
+.account-key-plan {
+  padding-left: 24px;
+  border-left: 1px solid var(--border-default);
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.account-key-plan strong {
+  font-size: 17px;
+  color: var(--color-text);
+}
+.account-key p,
+.account-key small {
+  font-size: 12px;
+  margin: 12px 0 0;
+  color: var(--color-text-muted);
+}
+.account-key [role="alert"] {
+  color: #a2254a;
+}
+@container (max-width: 610px) {
+  .account-key-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+  .account-key-plan {
+    padding: 14px 0 0;
+    border: 0;
+    border-top: 1px solid var(--border-default);
+  }
+}

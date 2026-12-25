@@ -9,7 +9,7 @@
   <a href="#cli-quick-start"><strong>CLI quick start</strong></a> ·
   <a href="#fingerprint-results">Fingerprint results</a> ·
   <a href="#desktop-manager">Manager</a> ·
-  <a href="#connect-a-local-ai-assistant">MCP</a> ·
+  <a href="#connect-a-local-ai-assistant">Agent CLI</a> ·
   <a href="#read-open-tabs-with-python">SDKs</a> ·
   <a href="README.md">简体中文</a>
 </p>
@@ -20,7 +20,7 @@ Use the standalone CLI on **Windows x64 or Linux x86_64**. Each profile keeps it
 
 [Windows setup](CLI.md#windows) · [Linux setup](CLI.md#linux) · [First run](CLI.md#first-run) · [CLI reference](CLI.md#command-reference)
 
-**[Download CLI 0.3.1](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-linux-x64.tar.gz)
+**[Download CLI 0.3.2](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.2-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-linux-x64.tar.gz)
 
 Open a new PowerShell window after installing on Windows. Linux requires x86_64 with glibc 2.28 or later. The CLI bundles its runtime, so you can skip Python, compilers and the desktop Manager. The Windows installer is unsigned. [Verify SHA-256 before installation](CLI.md), then run the following checks.
 
@@ -63,9 +63,10 @@ r0browser doctor --json
 
 </details>
 
-When the offline check reports `"ok": true`, sign in and prepare the browser engine. Launching requires a connection and an active plan. The CLI asks before creating your first profile and using a plan slot.
+When the offline check reports `"ok": true`, set `R0_API_KEY` in the CLI environment and check that `r0browser agent --help` is available. Launching requires a connection and an active plan. The CLI asks before creating your first profile and using a plan slot.
 
 ```sh
+r0browser auth status --json
 r0browser init
 r0browser list
 r0browser open
@@ -120,13 +121,11 @@ The screenshot uses sample data. You can choose the language, time zone, proxy a
 
 ## Connect a local AI assistant
 
-Open **AI MCP** in Manager and follow the setup instructions for Codex, Claude Code or another MCP client running on the same computer. Try a read-only request first.
+Open the **Agent workbench** and copy these instructions for an assistant that can run local commands.
 
-> Call `profile_list`. List running profiles by their Manager group. Show only their names and status.
+> Use R0Browser. Run r0browser agent --json to check access and capabilities, then r0browser agent describe OPERATION --json for parameters. Reuse the profile I specify. Never print secrets. Ask before creating profiles, paying, publishing or deleting.
 
-With the sample data above, you should see Buyer and Seller under Store QA.
-
-The tool also returns tags, notes and start URLs to your AI client. Set `R0_API_KEY` from your account in the trusted AI client’s environment and restart the client. Manager defaults to the signed-in account’s key. Replace legacy MCP token settings with a fresh configuration from **AI MCP** after upgrading. Renewal keeps your key. After a reset update the variable and restart affected processes.
+Pause or take over tasks in Manager. To resume in another conversation, approve handoff and copy the handoff instructions. See the [CLI reference](CLI.md#agent-workbench).
 
 ## Read open tabs with Python
 

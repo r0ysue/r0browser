@@ -1,0 +1,159 @@
+"""Key-only discovery, isolation and local task ownership."""
+
+from contextlib import redirect_stdout
+import io
+import json
+from pathlib import Path
+import shlex
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock
+
+import agent_runtime
+from cloud import CloudAccount
+from r0browser import cli, cli_agent
+
+
+class DiscoveryTests(unittest.TestCase):
+    def test_every_advertised_command_example_parses(self):
+        parser = cli.build_parser()
+        operations = cli_agent.tools()
+        self.assertIn('browser.connect', operations)
+        self.assertIn('profile.list', operations)
+        for operation in operations:
+            with self.subTest(operation=operation):
+                description = cli_agent.describe(operation)
+                args = shlex.split(description['example'])
+                args.remove('--json')
+                command = parser.parse_args(['--json'] + args[1:])
+                self.assertTrue(callable(command.run))
+                if operation.startswith('browser.'):
+                    self.assertEqual(command.tool['name'], operations[operation]['name'])
+
+    def test_discovery_needs_neither_login_nor_download(self):
+        cloud = Mock(cli_key='')
+        cloud.load.return_value = {}
+        server = SimpleNamespace(cloud=cloud, kernels=Mock())
+        server.kernels.current_version.return_value = '1.0.0.0'
+        server.kernels.has_version.return_value = False
+        result = cli_agent.discover(SimpleNamespace(), server)
+        self.assertEqual(result['auth']['code'], 'AUTH_REQUIRED')
+        self.assertEqual(result['runtime']['kernel'], 'missing')
+        self.assertIn('snapshot', result['operations']['browser'])
+        cloud.http.assert_not_called()
+        server.kernels.install.assert_not_called()
+
+    def test_debug_address_requires_explicit_inspection(self):
+        for explicit in (False, True):
+            args = SimpleNamespace(json=True, group_name='env', cdp=explicit)
+            with redirect_stdout(io.StringIO()) as output:
+                cli.out(args, {'cdp': 'debug-address', 'access_token': 'private'})
+            self.assertEqual('debug-address' in output.getvalue(), explicit)
+            self.assertNotIn('private', output.getvalue())
+
+    def test_describe_is_local_and_includes_input_alternatives(self):
+        result = cli_agent.discover(SimpleNamespace(operation='browser.fill'), None)
+        self.assertIn('--value-stdin', result['flags']['value'])
+        self.assertEqual(len(result['input']['anyOf']), 2)
+        with self.assertRaises(ValueError):
+            cli_agent.describe('browser.unknown')
+
+
+class KeyTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.cloud = CloudAccount(self.root, lambda value: value, online_only=True)
+        self.cloud.cli_key = 'test-private-key'
+        self.cloud.http = Mock(
+            return_value={
+                'user_id': 'user',
+                'workspace_id': 'workspace',
+                'access_token': 'private-grant',
+            }
+        )
+
+    def test_only_nonsecret_binding_persists(self):
+        self.cloud.cli_authorize(inspect=True)
+        self.assertFalse((self.root / 'cli-owner.json').exists())
+        self.cloud.cli_authorize()
+        binding = (self.root / 'cli-owner.json').read_text('utf8')
+        self.assertNotIn('private', binding)
+        self.assertFalse(self.cloud.path.exists())
+        self.assertEqual(
+            self.cloud.load()['installation_id'], json.loads(binding)['installation_id']
+        )
+        self.cloud.authenticated('client/launch-check', {})
+        self.cloud.http.assert_called_with('client/launch-check', {}, 'private-grant')
+        self.assertTrue(self.cloud.cli_matches_local_owner())
+        self.cloud.cli_key = 'another-key'
+        self.assertFalse(self.cloud.cli_matches_local_owner())
+
+    def test_reject_unknown_profile_ownership(self):
+        with self.assertRaisesRegex(ValueError, 'OWNER_CONFIRMATION_REQUIRED'):
+            self.cloud.cli_authorize(has_profiles=True)
+        self.cloud.http.assert_not_called()
+
+    def test_active_manager_cannot_change_owner(self):
+        self.cloud.cli_authorize()
+        self.cloud.load = Mock(
+            return_value={'tokens': {'access_token': 'other'}, 'user_id': 'other'}
+        )
+        with self.assertRaisesRegex(ValueError, 'ACCOUNT_MISMATCH'):
+            self.cloud.cli_authorize(inspect=True)
+        self.assertFalse(self.cloud.cli_matches_local_owner())
+
+    def test_key_denial_never_refreshes_or_uses_desktop_login(self):
+        self.cloud.cli_authorize()
+        self.cloud.http.reset_mock()
+        exc = ValueError('denied')
+        exc.status = 401
+        self.cloud.http.side_effect = exc
+        with self.assertRaisesRegex(ValueError, 'denied'):
+            self.cloud.check_launch()
+        self.cloud.http.assert_called_once_with('client/launch-check', {}, 'private-grant')
+        self.assertEqual(self.cloud._cli_until, 0)
+
+
+class TaskTests(unittest.TestCase):
+    def setUp(self):
+        self.server = SimpleNamespace(
+            cleanup_mcp_sessions=Mock(),
+            get_mcp_browser_session=Mock(),
+            MCP_BROWSER_SESSION_TTL=900,
+            MCP_BROWSER_SESSIONS={
+                'old-secret': {
+                    'task_id': 'task',
+                    'profile_id': 'profile',
+                    'state': 'active',
+                    'last_action': 'connect',
+                    'updated_at': 1,
+                    'cdp': 'private',
+                    'active_tab': 0,
+                }
+            },
+        )
+
+    def run_action(self, action):
+        return agent_runtime._dispatch(self.server, action, {'task_id': 'task'})
+
+    def test_handoff_revokes_old_session_and_needs_explicit_approval(self):
+        self.run_action('takeover')
+        with self.assertRaisesRegex(ValueError, 'HANDOFF_REQUIRED'):
+            self.run_action('resume')
+        self.run_action('handoff')
+        result = self.run_action('resume')
+        self.assertNotIn('old-secret', self.server.MCP_BROWSER_SESSIONS)
+        self.assertIn(result['session_id'], self.server.MCP_BROWSER_SESSIONS)
+        with self.assertRaisesRegex(ValueError, 'HANDOFF_REQUIRED'):
+            self.run_action('resume')
+
+    def test_task_list_is_not_a_credential(self):
+        tasks = self.run_action('tasks')
+        self.assertEqual(tasks[0]['task_id'], 'task')
+        self.assertNotIn('old-secret', str(tasks))
+        self.assertNotIn('private', str(tasks))
+        self.run_action('end')
+        self.assertEqual(self.run_action('tasks'), [])

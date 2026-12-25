@@ -74,6 +74,8 @@ def browser_login(args, server):
 def authorize(args, server):
     email = '' if args.browser else (args.email or os.getenv('R0_EMAIL', '')).strip()
     current = server.cloud.info()
+    if current.get('auth_source') == 'api_key':
+        return current, 'api_key'
     if current.get('signed_in'):
         if current.get('error'):
             raise CliError('ACCOUNT_UNAVAILABLE', current['error'])
@@ -107,11 +109,8 @@ def authorize(args, server):
         email = input(tr('邮箱: ', 'Email: ')).strip()
     if not email:
         raise CliError(
-            'SIGN_IN_REQUIRED',
-            tr(
-                '请运行 r0browser init，或使用 --email 并设置 R0_ACCOUNT_PASSWORD。',
-                'Run r0browser init interactively or use --email and R0_ACCOUNT_PASSWORD.',
-            ),
+            'AUTH_REQUIRED',
+            tr('请在运行 CLI 的终端配置 R0_API_KEY。', 'Set R0_API_KEY in this terminal.'),
         )
     if method == 'register':
         if input(

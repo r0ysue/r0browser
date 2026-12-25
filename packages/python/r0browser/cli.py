@@ -19,7 +19,7 @@ import sys
 import time
 import unicodedata
 
-from . import __version__, cli_cache, cli_setup, core, kernels
+from . import __version__, cli_agent, cli_cache, cli_setup, core, kernels
 from .language import choose, tr, error_text
 
 DEFAULT_PORT = 19740
@@ -58,6 +58,8 @@ def _public(value):
                 'token',
                 'tokens',
                 'api_key',
+                'cdp',
+                'cookies',
             }
         }
     if isinstance(value, (tuple, list)):
@@ -69,7 +71,11 @@ def out(args, payload, lines=()):
     """Print the answer of a command in the format that was asked for."""
     if getattr(args, 'json', False):
         if getattr(args, 'group_name', '') != 'mcp':
+            # Preserve explicit developer inspection without exposing CDP in Agent listings.
+            debug = payload.get('cdp') if getattr(args, 'cdp', False) and isinstance(payload, dict) else None
             payload = _public(payload)
+            if debug:
+                payload['cdp'] = debug
         print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
         return payload
     for line in lines:
@@ -138,6 +144,8 @@ def _confirm(args, message):
 
 
 def cmd_account_login(args, server):
+    if getattr(server.cloud, 'cli_key', ''):
+        return out(args, server.cloud.info(), ['R0_API_KEY OK'])
     if getattr(args, 'browser', False):
         info = cli_setup.browser_login(args, server)
         email = (info.get('user') or {}).get('email', '')
@@ -1635,6 +1643,8 @@ def cmd_status(args, server):
     with server.cloud.lock:
         if args.quick:
             info = {'signed_in': bool(server.cloud.load().get('tokens')), 'mode': server.cloud.mode}
+            if getattr(server.cloud, 'cli_key', ''):
+                info.update(auth_source='api_key', signed_in=None)
         else:
             info = server.cloud.info()
     payload = {
@@ -1648,6 +1658,7 @@ def cmd_status(args, server):
         'kernel_version': kernel.get('current_version'),
         'kernel_available': state.get('kernel_available'),
         'signed_in': info.get('signed_in'),
+        'auth_source': info.get('auth_source'),
         'mode': info.get('mode'),
         'mcp_available': state.get('mcp_available'),
     }
@@ -1867,7 +1878,8 @@ def doctor(args):
         ),
     ]
     if report['ok'] and (args.full or args.fix):
-        server = core.prepare(api_key=args.api_key)
+        server = core.prepare(api_key=args.api_key, offline=bool(args.api_key))
+        cli_agent.authorize(server, args)
         report['scope'] = 'full'
         if args.fix and not server.listing().get('kernel_available'):
             _confirm(
@@ -1983,6 +1995,7 @@ def build_parser():
     )
     groups = parser.add_subparsers(dest='group_name', metavar=tr('<分组>', '<command>'))
     cli_cache.add_commands(groups, out, _confirm)
+    cli_agent.add_commands(groups, out)
 
     setup = groups.add_parser(
         'init', help=tr('首次登录并准备内核', 'Sign in and prepare the browser')
@@ -2638,6 +2651,10 @@ def _parse(parser, argv, as_json):
 
 
 def _error_code(exc):
+    if getattr(exc, 'status', None) == 429:
+        return 'RATE_LIMITED'
+    if str(exc) in cli_agent.ERRORS:
+        return str(exc)
     if isinstance(exc, cli_setup.CliError):
         return exc.code
     if isinstance(exc, UsageError):
@@ -2653,6 +2670,9 @@ def _error_code(exc):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if list(argv) == ['--agent-runtime']:
+        server = core.prepare(api_key=os.getenv('R0_API_KEY', ''), offline=True)
+        return server.agent_runtime.run(server)
     if len(argv) == 2 and argv[0] == '--worker':
         server = core.prepare(worker=True, api_key=os.getenv('R0_API_KEY', ''))
         return server.run_worker(argv[1])
@@ -2685,8 +2705,9 @@ def main(argv=None):
         # Read-only commands must never kick off daemon downloads.
         server = core.prepare(
             api_key=args.api_key,
-            offline=args.group_name == 'cache' or getattr(args, 'quick', False),
+            offline=args.group_name in ('cache', 'agent', 'auth') or bool(args.api_key) or getattr(args, 'quick', False),
         )
+        cli_agent.authorize(server, args)
         args.run(args, server)
         return 0
     except KeyboardInterrupt:
@@ -2703,8 +2724,13 @@ def main(argv=None):
             raise
         code = 2 if isinstance(exc, UsageError) else 1
         message = error_text(str(exc))
+        if 'args' in locals() and getattr(args, 'api_key', ''):
+            message = message.replace(args.api_key, '[redacted]')
         if as_json:
             payload = {'ok': False, 'code': _error_code(exc), 'error': message, 'exit_code': code}
+            if "args" in locals() and getattr(args, 'group_name', '') in ('agent', 'auth', 'browser', 'task'):
+                payload['retryable'] = False
+                payload['next'] = ['browser.connect'] if payload['code'] == 'SESSION_EXPIRED' else []
             if isinstance(exc, kernels.DownloadError):
                 payload.update(job_id=exc.state.get('id'), status='failed')
             print(json.dumps(payload, ensure_ascii=False), file=sys.stderr)

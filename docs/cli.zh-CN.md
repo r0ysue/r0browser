@@ -1,17 +1,17 @@
 # R0Browser CLI 使用指南
 
-[项目首页](../README.md) · [English](../CLI.md) · [Windows](#windows) · [Linux](#linux) · [首次运行](#首次运行) · [MCP](#连接本机-mcp) · [命令速查](#命令速查) · [排错](#排错)
+[项目首页](../README.md) · [English](../CLI.md) · [Windows](#windows) · [Linux](#linux) · [首次运行](#首次运行) · [Agent 工作台](#agent-工作台) · [命令速查](#命令速查) · [排错](#排错)
 
-CLI 0.3.1 可以单独使用，也可以和桌面管理器共用环境。可先安装官网版并离线自检，再登录和下载浏览器内核。只运行命令行无需安装 Node.js、.NET 或桌面版。
+CLI 0.3.2 可以单独使用，也可以和桌面管理器共用环境。可先安装官网版并离线自检，再配置授权并下载浏览器内核。只运行命令行无需安装 Node.js、.NET 或桌面版。
 
 | 目标 | 准备工作 |
 | --- | --- |
 | 查看帮助、检查依赖、管理本地分组 | 安装 CLI 即可。官网下载的包自带运行时 |
-| 新建并启动浏览器环境 | 登录账号，确认套餐有效且有可用名额，准备对应平台的浏览器内核 |
+| 新建并启动浏览器环境 | 配置 `R0_API_KEY`，确认套餐有效且有可用名额，准备对应平台的浏览器内核 |
 | 从已有管理器继续操作 | 使用相同的本机用户、服务模式和数据目录。先用 `info --quick` 和 `list` 检查 |
-| 在服务器上执行任务 | 使用 `--headless`。登录、内核及其系统运行库仍然需要 |
+| 在服务器上执行任务 | 使用 `--headless`。有效授权、内核及其系统运行库仍然需要 |
 
-**[官网 CLI 0.3.1](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-linux-x64.tar.gz)
+**[官网 CLI 0.3.2](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.2-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-linux-x64.tar.gz)
 
 选择一种方式即可。安装包包含 CLI 运行时，浏览器内核需单独下载。需要 Python SDK 时再按对应平台的源码步骤配置虚拟环境。
 
@@ -24,8 +24,8 @@ Windows 10 1809 或更新的 x64 系统。在新的空目录打开 PowerShell。
 ```powershell
 & {
     $ErrorActionPreference = "Stop"
-    $file = 'R0Browser-CLI-Setup-0.3.1-x64.exe'
-    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe' -OutFile $file -ErrorAction Stop
+    $file = 'R0Browser-CLI-Setup-0.3.2-x64.exe'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.2-x64.exe' -OutFile $file -ErrorAction Stop
     Invoke-WebRequest -Uri "https://www.r0browser.com/cli-packages/$file.sha256" -OutFile "$file.sha256" -ErrorAction Stop
     $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
     if ($expected -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {
@@ -43,7 +43,7 @@ r0browser --version
 r0browser doctor --json
 ```
 
-输出版本应为 0.3.1，离线自检应显示 `"ok": true`。现在可直接进入[首次运行](#首次运行)。升级时先退出 CLI，再运行新版安装器。可在 Windows 的“已安装的应用”中卸载。
+输出版本应为 0.3.2，离线自检应显示 `"ok": true`。现在可直接进入[首次运行](#首次运行)。升级时先退出 CLI，再运行新版安装器。可在 Windows 的“已安装的应用”中卸载。
 
 ### Windows 便携版
 
@@ -52,14 +52,14 @@ r0browser doctor --json
 ```powershell
 & {
     $ErrorActionPreference = "Stop"
-    $file = 'r0browser-cli-0.3.1-windows-x64.zip'
-    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip' -OutFile $file -ErrorAction Stop
+    $file = 'r0browser-cli-0.3.2-windows-x64.zip'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-windows-x64.zip' -OutFile $file -ErrorAction Stop
     Invoke-WebRequest -Uri "https://www.r0browser.com/cli-packages/$file.sha256" -OutFile "$file.sha256" -ErrorAction Stop
     $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
     if ($expected -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {
         throw 'SHA-256 mismatch'
     }
-    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.1'
+    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.2'
     if (Test-Path -LiteralPath $dest) { throw "Directory exists: $dest" }
     Expand-Archive -LiteralPath $file -DestinationPath $dest
     Set-Location -LiteralPath $dest
@@ -120,8 +120,8 @@ $python = '.\.venv311\Scripts\python.exe'
 (
   set -eu
   test "$(uname -m)" = x86_64
-  file='r0browser-cli-0.3.1-linux-x64.tar.gz'
-  dest="$HOME/.local/opt/r0browser-cli/0.3.1"
+  file='r0browser-cli-0.3.2-linux-x64.tar.gz'
+  dest="$HOME/.local/opt/r0browser-cli/0.3.2"
   mkdir -p "$HOME/.local/bin" "$HOME/.local/opt/r0browser-cli"
   curl --fail --location --show-error --output "$file" "https://www.r0browser.com/cli-packages/$file"
   curl --fail --location --show-error --output "$file.sha256" "https://www.r0browser.com/cli-packages/$file.sha256"
@@ -229,14 +229,17 @@ export R0_BROWSER_KERNELS_DIR="$PWD/.runtime/kernels"
 
 </details>
 
-### 2. 登录并准备内核
+### 2. 使用 API Key 并准备内核
+
+先确认 `r0browser agent --help` 可用。若当前安装包不支持此命令，请使用含此功能的源码构建和对应的 API 服务。在个人中心复制 API Key，使用系统环境变量或凭据管理器向执行命令的终端注入 `R0_API_KEY`。重新打开终端和 Agent。不要在聊天、命令历史或项目文件中写入密钥。
 
 ```sh
-r0browser init
-r0browser doctor --full
+r0browser auth status --json
+r0browser init --json
+r0browser doctor --full --json
 ```
 
-在交互式终端按提示登录，已有登录状态时 `init` 会尝试复用。首次使用可选邮箱密码，输入密码时不会回显。也可以先执行 `r0browser login` 再执行 `r0browser init`。网页授权需要官网与服务端同时支持。使用学校或企业终端时，请确认可以访问账号服务和内核下载源。
+已提供 Key 时，不需要邮箱和密码。Key 失效、套餐到期、设备被撤销或目录属于其他账号时，CLI 会停止操作。切换账号请使用独立的 `CLEARCOTE_MANAGER_DATA` 目录。没有提供 Key 时仍可复用已有管理器会话或主动选择兼容登录。
 
 `init` 会核对账号、检查套餐并准备当前平台的浏览器内核。需要为首次下载预留时间时，使用 `r0browser init --timeout 600`。它不会自动创建浏览器环境。
 
@@ -268,7 +271,7 @@ r0browser list --status running
 
 ### 4. 查看、关闭和重新使用
 
-下文的 `ID` 代表 `list` 中的环境编号。普通环境命令可使用不重复的编号前缀，MCP 建议使用 `list --json` 中的完整 `id`。请勿原样输入 `ID`。
+下文的 `ID` 代表 `list` 中的环境编号。普通环境命令可使用不重复的编号前缀，Agent 建议使用 `list --json` 中的完整 `id`。请勿原样输入 `ID`。
 
 ```sh
 r0browser env show ID
@@ -282,30 +285,26 @@ r0browser list --search QA-verified
 
 先停止再编辑。`--wait` 等待操作完成，最后用 `list` 核对状态。对已停止的环境使用 `r0browser open ID --headless` 或 `r0browser open https://example.com --profile CLI-Quickstart`，启动参数只影响这一次。
 
-## 连接本机 MCP
+## Agent 工作台
 
-`mcp tools` 列出可用工具。以下示例选择 `19742` 作为测试端口。使用同一数据目录的桌面管理器已运行时，复用它的 **AI MCP** 页面给出的端口，跳过 `serve`。在同一数据目录同时启动两个服务会失败。
+在实际运行 Agent 的机器上配置 `R0_API_KEY`。准备好内核后，复制下方指令。可选导出 `SKILL.md`，内容不含 Key。
 
-在第一个终端启动本地服务，窗口保持打开。
-
-```sh
-r0browser mcp tools
-r0browser serve --port 19742
-```
-
-第二个终端也要激活同一虚拟环境、设置相同的数据目录。用 `list --json` 获取运行中环境的完整编号，将下面的 `ID` 换成该编号。`browser_connect` 成功后，把结果里的 `session_id` 填到后面的 `SESSION_ID` 位置。
+> 用 R0Browser 操作浏览器。先运行 r0browser agent --json 检查授权与能力，按需运行 r0browser agent describe 操作名 --json 查询参数。优先复用我指定的环境，不要输出密钥。创建环境、付款、发布或删除前先向我确认。
 
 ```sh
-r0browser mcp config --port 19742 --json
-r0browser mcp call profile_list --port 19742
-r0browser mcp call browser_connect --port 19742 --arg profile_id=ID
-r0browser mcp call browser_tabs --port 19742 --arg session_id=SESSION_ID
-r0browser mcp call browser_extract_text --port 19742 --arg session_id=SESSION_ID
+r0browser agent --json
+r0browser agent describe browser.click --json
+r0browser list --json
+r0browser open PROFILE_ID --json
+r0browser browser connect PROFILE_ID --json
+r0browser browser navigate --session SESSION_ID --url https://example.com --json
+r0browser browser snapshot --session SESSION_ID --json
+r0browser stop PROFILE_ID --wait --json
 ```
 
-- `profile_list` 可单独运行。`browser_*` 工具依赖同一个常驻进程，窗口关闭或浏览器重启后需要重新连接。
-- 在个人中心复制账号的 API Key，给本机 CLI 和 AI 客户端设置相同的环境变量 `R0_API_KEY`。管理器未显式指定 Key 时匹配登录账号的默认 Key。旧的独立 MCP 令牌已停用，更新后请重新导出配置。`--format codex` 的输出用于 `~/.codex/config.toml`，`--format claude` 的输出合并到项目的 `.mcp.json`。导出文件只引用环境变量。续费保留原 Key，重置后需修改变量并重启客户端。
-- 想由操作系统分配空闲端口，可运行 `r0browser serve --port 0 --json`，在第二个终端用输出里的 `port` 替换示例端口。结束时在第一个终端按 Ctrl+C。
+`agent --json` 只读检查当前版本、授权和内核。检查 `schema_version` 为 `1`，授权状态为 `ready` 后再继续。将 `PROFILE_ID` 和 `SESSION_ID` 替换为实际返回值。输入敏感字段时使用 `browser fill --value-stdin`，避免把值写入进程参数。快照和截图可能包含网页隐私，请只分享需要的内容。
+
+本机会话按数据目录隔离，空闲 15 分钟后过期。每个环境同时允许一个 CLI 操作会话。工作台的暂停和接管在当前操作结束后生效。允许移交后，新对话使用同一 Key 和目录运行 `r0browser task resume TASK_ID --json`。取得新会话后先读取快照，旧会话失效。结束任务保留窗口，`stop` 关闭环境。
 
 ## 日常操作
 
@@ -353,7 +352,7 @@ r0browser env export --ids ID --json
 | 浏览器内核 | `kernel list`、`kernel check`、`install`、`update` | `install` 选推荐稳定版，`update` 选最新稳定版 |
 | 桌面客户端 | `client status`、`client check` | 查看桌面更新，与 CLI 自身版本分开 |
 | 日志和缓存 | `log list --limit 10`、`cache list`、`cache size`、`cache clean --dry-run` | 先预览清理候选项，再决定是否删除 |
-| AI 客户端 | `serve`、`mcp tools`、`mcp config`、`mcp call` | 注意进程、端口和数据目录一致 |
+| Agent | `agent`、`agent describe`、`browser`、`task resume` | 使用相同的 Key、服务模式和数据目录 |
 | 套餐与扩容 | `billing status`、`billing plans`、`expansion list` | 下单、支付和扩容有真实业务影响，无需在入门时执行 |
 
 运行 `r0browser --help` 查看总览，`r0browser env --help` 查看命令组，`r0browser env create --help` 查看参数。`r0browser --lang zh --help` 使用中文，`--lang en` 切换到英文。CLI 按 UTF-8 输出。自动化时建议使用 `--json` 并检查进程退出码。
@@ -365,11 +364,13 @@ r0browser env export --ids ID --json
 | 找不到 `r0browser` | 在当前终端重新激活虚拟环境，或使用虚拟环境内的完整路径。源码模式用对应的 `python -m r0browser` |
 | `No module named r0browser` 或找不到管理器 | 确认当前路径是仓库根目录，检查解释器和 `PYTHONPATH`。安装包用户请用该虚拟环境的 `python -m pip check` |
 | 构建原生模块时提示找不到编译器或 `Python.h` | 安装对应版本的开发工具，或改用直接运行源码的方式 |
-| `SIGN_IN_REQUIRED` | 新用户用普通交互终端执行 `r0browser init`。`init --json` 不会弹出登录菜单 |
+| `AUTH_REQUIRED` | 在实际执行 CLI 的终端配置 `R0_API_KEY` |
 | `CONFIRMATION_REQUIRED` | 先用交互模式核对操作。脚本中仅在明确接受相应后果时添加 `--yes` |
 | `doctor` 成功但 `doctor --full` 失败 | 分别核对 `account_verified`、`plan_active`、`storage_writable`、`catalog_available`、`kernel_available` 和 `next` |
 | Linux 未出现窗口 | 检查是否使用了 `--headless`，可见窗口需要桌面显示服务。用 `r0browser install --print-path` 确认内核路径；命令可能先下载内核 |
 | 下载较慢或目录访问失败 | 用 `kernel check` 核对平台与版本，再检查网络及代理。WSL 与 Windows 的回环地址和代理配置可能不同 |
-| `MCP_SESSION_EXPIRED` | 确认同一端口的服务仍在运行，再调用 `browser_connect` 获取新会话 |
+| `SESSION_EXPIRED` | 确认环境仍在运行，重新连接并读取快照 |
+| `PROFILE_BUSY` | 当前环境已有任务，请到工作台暂停、接管或移交 |
+| `RESULT_UNKNOWN` | 先核对页面和操作结果，避免重复提交 |
 
 退出码 `0` 表示命令成功，`1` 表示运行失败或未满足使用条件，`2` 表示参数错误。PowerShell 看 `$LASTEXITCODE`，Bash 看 `$?`。`doctor --full --json` 失败时报告仍可能出现在标准输出。

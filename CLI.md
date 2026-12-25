@@ -4,7 +4,7 @@
 
 Use the CLI to manage local browser profiles and the Python SDK to work with their tabs. Both run without the desktop Manager. Each profile keeps its own cookies, site data and settings on this computer.
 
-**[Download CLI 0.3.1](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-linux-x64.tar.gz)
+**[Download CLI 0.3.2](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.2-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-linux-x64.tar.gz)
 
 Choose one installation method. The standalone packages include a private runtime. Install from source if you also need the Python SDK. The browser engine downloads separately.
 
@@ -17,8 +17,8 @@ Use Windows 10 version 1809 or later on x64. Open PowerShell in a new empty dire
 ```powershell
 & {
     $ErrorActionPreference = "Stop"
-    $file = 'R0Browser-CLI-Setup-0.3.1-x64.exe'
-    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe' -OutFile $file -ErrorAction Stop
+    $file = 'R0Browser-CLI-Setup-0.3.2-x64.exe'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.2-x64.exe' -OutFile $file -ErrorAction Stop
     Invoke-WebRequest -Uri "https://www.r0browser.com/cli-packages/$file.sha256" -OutFile "$file.sha256" -ErrorAction Stop
     $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
     if ($expected -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {
@@ -36,7 +36,7 @@ r0browser --version
 r0browser doctor --json
 ```
 
-Expect version 0.3.1 and `"ok": true`. Continue to [First run](#first-run). Close the CLI before upgrading. Use Installed apps in Windows to uninstall.
+Expect version 0.3.2 and `"ok": true`. Continue to [First run](#first-run). Close the CLI before upgrading. Use Installed apps in Windows to uninstall.
 
 ### Portable ZIP
 
@@ -45,14 +45,14 @@ From a new empty directory, download, verify and extract the entire ZIP.
 ```powershell
 & {
     $ErrorActionPreference = "Stop"
-    $file = 'r0browser-cli-0.3.1-windows-x64.zip'
-    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip' -OutFile $file -ErrorAction Stop
+    $file = 'r0browser-cli-0.3.2-windows-x64.zip'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-windows-x64.zip' -OutFile $file -ErrorAction Stop
     Invoke-WebRequest -Uri "https://www.r0browser.com/cli-packages/$file.sha256" -OutFile "$file.sha256" -ErrorAction Stop
     $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
     if ($expected -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {
         throw 'SHA-256 mismatch'
     }
-    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.1'
+    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.2'
     if (Test-Path -LiteralPath $dest) { throw "Directory exists: $dest" }
     Expand-Archive -LiteralPath $file -DestinationPath $dest
     Set-Location -LiteralPath $dest
@@ -104,8 +104,8 @@ Use an x86_64 distribution with glibc 2.28 or later. Check with `uname -m` and `
 (
   set -eu
   test "$(uname -m)" = x86_64
-  file='r0browser-cli-0.3.1-linux-x64.tar.gz'
-  dest="$HOME/.local/opt/r0browser-cli/0.3.1"
+  file='r0browser-cli-0.3.2-linux-x64.tar.gz'
+  dest="$HOME/.local/opt/r0browser-cli/0.3.2"
   mkdir -p "$HOME/.local/bin" "$HOME/.local/opt/r0browser-cli"
   curl --fail --location --show-error --output "$file" "https://www.r0browser.com/cli-packages/$file"
   curl --fail --location --show-error --output "$file.sha256" "https://www.r0browser.com/cli-packages/$file.sha256"
@@ -164,15 +164,16 @@ Use `python -m r0browser` in place of `r0browser` below. Repeat the activation a
 
 **No account needed for the offline check.** An `"ok": true` result from `doctor --json` means Python can locate the runtime and Playwright modules. It does not verify a login, install a browser or launch one.
 
-When you are ready to launch a profile, connect to the internet and sign in with an active plan.
+When you are ready to launch a profile, check that `r0browser agent --help` is available and inject `R0_API_KEY` into the terminal from a secret store. Use a matching API server and a valid plan.
 
 ```sh
-r0browser init
+r0browser auth status --json
+r0browser init --json
 r0browser list
 r0browser open
 ```
 
-1. `init` checks for an existing Manager sign-in, offers sign-in or registration if needed, and downloads the browser engine if missing. This download is separate from the Python package.
+1. `init` checks the key first, registers this device, and downloads the browser engine if missing. This download is separate from the Python package.
 2. `list` shows your local profiles. On the first `open`, the CLI asks before creating a profile that takes a plan slot.
 3. With multiple profiles, replace `ID` below with a running or stopped profile's ID from `list`. Closing a profile preserves its data.
 
@@ -185,7 +186,7 @@ On a server without a graphical desktop, use `r0browser open --headless` for the
 
 ### Sign-in options
 
-Use `r0browser login` for email sign-in. If your deployment supports browser approval, `r0browser login --browser` accepts a one-time code in the local terminal. For unattended sign-in, pass `--email` and inject `R0_ACCOUNT_PASSWORD` from a secret store. Keep passwords and tokens out of command history and logs. `logout` also signs Manager out when it shares the same data directory.
+The CLI requires no email or password with `R0_API_KEY`. An invalid key never falls back to another account. Use a separate `CLEARCOTE_MANAGER_DATA` directory when switching accounts. Without a key, an existing Manager session or explicit interactive sign-in remains available.
 
 ## Command reference
 
@@ -211,20 +212,24 @@ r0browser env check ID --json --output-dir ./reports
 
 Use a dedicated test profile. This command navigates an existing tab to BrowserScan and LeakDig, reports page readings and site results, and attempts to save screenshots. The default wait budget is 300 seconds per site. Site results may be incomplete or unavailable. A successful command alone does not mean the sites reported a particular score. Redact IP addresses and other personal information before sharing reports or screenshots.
 
-### Local MCP clients
+### Agent workbench
+
+Give the following instructions to an agent that can run commands on the same machine.
+
+> Use R0Browser. Run r0browser agent --json to check access and capabilities, then r0browser agent describe OPERATION --json for parameters. Reuse the profile I specify. Never print secrets. Ask before creating profiles, paying, publishing or deleting.
 
 ```sh
-r0browser mcp tools
-r0browser mcp config --json
+r0browser agent --json
+r0browser agent describe browser.click --json
+r0browser list --json
+r0browser open PROFILE_ID --json
+r0browser browser connect PROFILE_ID --json
+r0browser browser navigate --session SESSION_ID --url https://example.com --json
+r0browser browser snapshot --session SESSION_ID --json
+r0browser stop PROFILE_ID --wait --json
 ```
 
-If Manager is running, use its MCP endpoint. Otherwise, start `r0browser serve --port 0` and leave it running. In a second terminal using the same data directory, run `r0browser mcp config --port PORT --json` with the port printed by the server. Use that same port for session commands. Press Ctrl+C in the server terminal to stop it.
-
-Set `R0_API_KEY` in your AI client’s environment to the same key used by Manager or `serve`. Refresh any old MCP configuration. The Codex export references the variable in `env_http_headers`. Merge the Claude export into your project’s `.mcp.json`. Never paste your key into a chat. Even read-only tools such as `profile_list` can return profile notes, tags and URLs.
-
-### Scripting
-
-`--json` writes results to stdout and errors to stderr. Check the exit status as well as the output. A failed `doctor` check still prints its report to stdout. Exit codes are 0 for success, 1 for runtime failures, 2 for usage errors and 130 for interruption. Select `--lang en` or `--lang zh`, or set `R0_LANG`. Terminal output is UTF-8.
+Check schema version 1 and a ready authorization state. Substitute IDs from preceding commands. Use `browser fill --value-stdin` for sensitive input. A profile has one CLI session at a time, expiring after 15 idle minutes. Pause or take over from the Agent workbench. After handoff approval, run `r0browser task resume TASK_ID --json` in the new chat with the same key and data directory. Inspect the page before continuing. Ending the task preserves the window.
 
 ## Python SDK
 

@@ -10,7 +10,7 @@ import uuid
 from pathlib import Path
 from urllib import request, error, parse
 from auth_network_log import AUTH_PATHS, AuthNetworkLog
-from platform_compat import IS_WINDOWS, IS_MACOS, IS_LINUX, KERNEL_PLATFORM_ID
+from platform_compat import IS_WINDOWS, IS_MACOS, IS_LINUX, KERNEL_PLATFORM_ID, ProcessFileLock
 from denial import describe as describe_denial
 from entitlement_cache import EntitlementCache, key_digest
 
@@ -107,6 +107,10 @@ class CloudAccount:
         self.crypt = crypt
         self.lock = threading.RLock()
         self.auth_network_log = AuthNetworkLog(data)
+        self.cli_key = ''
+        self._cli_grant = {}
+        self._cli_until = 0.0
+        self._cli_binding = None
         self.online_only = bool(online_only)
         self.origins = {'local': 'http://127.0.0.1:8088', 'online': 'https://api.r0browser.com'}
         mode = 'online'
@@ -178,6 +182,11 @@ class CloudAccount:
                     data['tokens'] = {}
                     data['needs_device_registration'] = True
             return data
+        binding = self.data_dir / 'cli-owner.json'
+        if binding.is_file():
+            owner = json.loads(binding.read_text(encoding='utf8'))
+            if owner['mode'] == self.mode:
+                return {'installation_id': owner['installation_id']}
         return {'installation_id': str(uuid.uuid4())}
 
     def save(self, data):
@@ -250,8 +259,77 @@ class CloudAccount:
                 status if type(status) is int else None, outcome, network_failure,
             )
 
+    def cli_matches_local_owner(self):
+        # Only used for stopping local workers after the plan expires or the service goes offline.
+        path = self.data_dir / 'cli-owner.json'
+        if not path.is_file() or not self.cli_key:
+            return False
+        owner = json.loads(path.read_text('utf8'))
+        data = self.load()
+        return (
+            owner.get('mode') == self.mode
+            and owner.get('key_digest') == key_digest(self.cli_key)
+            and (not data.get('tokens') or data.get('user_id') == owner.get('user_id'))
+        )
+
+    def cli_authorize(self, *, inspect=False, has_profiles=False):
+        """Only the installation and its owner persist. Never persist a key or CLI token."""
+        with self.lock:
+            if not self.cli_key:
+                raise ValueError('AUTH_REQUIRED')
+            current = (self.mode, key_digest(self.cli_key))
+            if not inspect and self._cli_binding == current and time.monotonic() < self._cli_until:
+                return self._cli_grant
+            with ProcessFileLock(self.data_dir / 'cli-owner.lock', timeout=15):
+                owner_path = self.data_dir / 'cli-owner.json'
+                owner = json.loads(owner_path.read_text('utf8')) if owner_path.exists() else {}
+                if owner and owner['mode'] != self.mode:
+                    raise ValueError('ACCOUNT_MISMATCH')
+                data = self.load()
+                expected = owner.get('user_id')
+                if data.get('tokens'):
+                    signed = data.get('user_id')
+                    if not signed:
+                        # Older installations only saved tokens. Never refresh/replace them here.
+                        signed = self.http('me', None, data['tokens']['access_token'])['id']
+                    if expected and signed != expected:
+                        raise ValueError('ACCOUNT_MISMATCH')
+                    expected = signed
+                if not expected and (has_profiles or data.get('needs_device_registration')):
+                    raise ValueError('OWNER_CONFIRMATION_REQUIRED')
+                installation = owner.get('installation_id') or data['installation_id']
+                body = {
+                    'api_key': self.cli_key, 'expected_user': expected,
+                    'installation_id': installation, 'platform': KERNEL_PLATFORM_ID,
+                    'name': platform.node()[:100] or DEVICE_NAME,
+                }
+                result = self.http('auth/cli/key-status' if inspect else 'auth/cli/key-exchange', body)
+                if inspect:
+                    return result
+                if owner and owner['workspace_id'] != result['workspace_id']:
+                    raise ValueError('ACCOUNT_MISMATCH')
+                if owner.get('key_digest') != key_digest(self.cli_key):
+                    binding = {'mode': self.mode, 'user_id': result['user_id'],
+                               'key_digest': key_digest(self.cli_key),
+                               'installation_id': installation, 'workspace_id': result['workspace_id']}
+                    tmp = owner_path.with_suffix('.tmp')
+                    tmp.write_text(json.dumps(binding), encoding='utf8')
+                    tmp.replace(owner_path)
+                self._cli_binding = current
+                self._cli_grant = result
+                self._cli_until = time.monotonic() + 540
+                return result
+
     def authenticated(self, path, body=None):
         with self.lock:
+            if self.cli_key:
+                grant = self.cli_authorize()
+                try:
+                    return self.http(path, body, grant['access_token'])
+                except ValueError as exc:
+                    if getattr(exc, 'status', None) in (401, 403):
+                        self._cli_until = 0
+                    raise
             data = self.load()
             tokens = data.get('tokens')
             if not tokens:
@@ -286,7 +364,7 @@ class CloudAccount:
         """
         with self.lock:
             data = self.load()
-            if not self.path.exists():
+            if not self.path.exists() and not self.cli_key:
                 self.save(data)
             first_start = event_type == 'MANAGER_START' and not data.get(
                 'analytics_first_start_at'
@@ -303,7 +381,7 @@ class CloudAccount:
             }
             if asset_id:
                 body['asset_id'] = str(asset_id)
-            token = (data.get('tokens') or {}).get('access_token')
+            token = None if self.cli_key else (data.get('tokens') or {}).get('access_token')
             try:
                 result = self.http('public/analytics/client-events', body, token)
             except ValueError as exc:
@@ -364,6 +442,8 @@ class CloudAccount:
             tokens = self.http(endpoint, payload)
             try:
                 account = self.http('me', None, tokens['access_token'])
+                if account.get('id'):
+                    data['user_id'] = account['id']
                 if not account['entitlement']['active']:
                     data['tokens'] = tokens
                     data['needs_device_registration'] = True
@@ -410,6 +490,12 @@ class CloudAccount:
 
     def info(self):
         with self.lock:
+            if self.cli_key:
+                grant = self.cli_authorize()
+                entitlement = self.authenticated('me/entitlement')
+                return {'signed_in': True, 'required': True, 'auth_source': 'api_key',
+                        'user': {'id': grant['user_id'], 'entitlement': entitlement},
+                        **self.mode_info()}
             signed_in = bool(self.load().get('tokens'))
             result = {'signed_in': signed_in, 'required': self.required, **self.mode_info()}
             if signed_in:
@@ -422,6 +508,9 @@ class CloudAccount:
 
     def ensure_device(self):
         with self.lock:
+            if self.cli_key:
+                self.cli_authorize()
+                return
             data = self.load()
             if data.get('needs_device_registration'):
                 device = self.authenticated(
@@ -457,6 +546,8 @@ class CloudAccount:
             return 'installation:' + key_digest(str(data.get('installation_id') or ''))
 
     def check_launch(self):
+        if self.cli_key:
+            return self.authenticated('client/launch-check', {})
         if not self.required:
             return None
         cache = EntitlementCache(self.data_dir)
@@ -522,7 +613,33 @@ class CloudAccount:
             return report
         return normalize_seats(payload)
 
+    def default_key_info(self):
+        # Keep account credentials out of generic state, diagnostics and MCP config.
+        with self.lock:
+            user = self.authenticated('me')
+            key = self.authenticated('me/api-keys/default').get('item')
+            fields = ('id', 'key_prefix', 'key_last4', 'can_reveal', 'expires_at', 'status')
+            return {
+                'user_id': user['id'],
+                'entitlement': user['entitlement'],
+                'item': {field: key.get(field) for field in fields} if key else None,
+            }
+
+    def reveal_account_key(self, key_id):
+        if not isinstance(key_id, str) or not key_id:
+            raise ValueError('请先刷新 API Key')
+        with self.lock:
+            current = self.authenticated('me/api-keys/default').get('item')
+            if not current or current.get('id') != key_id or not current.get('can_reveal'):
+                raise ValueError('API Key 已更新或无法查看，请刷新后重试')
+            result = self.authenticated('me/api-keys/default/reveal', {})
+            if result.get('id') != key_id or not result.get('api_key'):
+                raise ValueError('API Key 已更新，请刷新后重试')
+            return {'id': key_id, 'api_key': result['api_key']}
+
     def browser_api_key(self):
+        if self.cli_key:
+            return self.cli_key
         if not self.required:
             raise ValueError('离线开发模式启动浏览器需设置 R0_API_KEY')
         self.ensure_device()

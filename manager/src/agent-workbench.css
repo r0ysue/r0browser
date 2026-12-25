@@ -1,0 +1,96 @@
+.agent-workbench {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.agent-panel {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: white;
+  padding: 21px 25px;
+  min-width: 0;
+}
+.agent-panel header,
+.agent-panel footer,
+.agent-panel h2,
+.agent-panel a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.agent-panel header {
+  justify-content: space-between;
+}
+.agent-panel h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.agent-panel p,
+.agent-panel time {
+  color: #806579;
+  line-height: 1.7;
+  font-size: 13px;
+  margin: 11px 0 0;
+  overflow-wrap: anywhere;
+}
+.agent-panel dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+  gap: 15px;
+  margin: 16px 0;
+}
+.agent-panel dt {
+  color: #886e81;
+  font-size: 12px;
+}
+.agent-panel dd {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 6px 0 0;
+}
+.agent-panel footer {
+  margin-top: 14px;
+}
+.agent-panel a {
+  text-decoration: none;
+}
+.agent-panel .primary {
+  font-size: 13px;
+  padding: 9px 15px;
+}
+.agent-panel code,
+.agent-panel .agent-prompt,
+.agent-panel .agent-guide {
+  background: #fbf6fa;
+  color: #663d56;
+  border-radius: 8px;
+  padding: 11px 14px;
+  user-select: text;
+}
+.agent-panel code {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.agent-panel .agent-prompt {
+  font-size: 14px;
+  line-height: 1.8;
+  border-left: 3px solid var(--accent);
+}
+.agent-task {
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  padding-top: 14px;
+  font-size: 14px;
+}
+.agent-task time {
+  margin: 0;
+}
+@media (max-width: 740px) {
+  .agent-panel {
+    padding: 16px;
+  }
+  .agent-panel dl {
+    gap: 10px;
+  }
+}

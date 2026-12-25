@@ -26,6 +26,7 @@ type Session = {
   required: boolean;
   error?: string;
   user?: {
+    id?: string;
     name: string;
     email: string;
   };
@@ -60,6 +61,7 @@ export default function LoginGate({
     user: NonNullable<Session["user"]>,
     onSessionChange: () => void,
     connectionNotice: React.ReactNode,
+    trialWelcome: boolean,
   ) => React.ReactNode;
 }) {
   useLanguage();
@@ -77,6 +79,7 @@ export default function LoginGate({
   const activeCheck = useRef<AbortController | null>(null);
   const retryTimer = useRef<number | undefined>(undefined);
   const checkFailures = useRef(0);
+  const [welcomeUser, setWelcomeUser] = useState<string>();
   const [registered, setRegistered] = useState(false);
   const [trialOffer, setTrialOffer] = useState<TrialDetails | null>(null);
   const [issuedTrial, setIssuedTrial] = useState<RegistrationResult["registration_trial"]>();
@@ -86,7 +89,10 @@ export default function LoginGate({
   useEffect(() => {
     if (registered || resetDone) {
       successRef.current?.focus();
-      successRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      successRef.current?.scrollIntoView({
+        block: "center",
+        behavior: "smooth",
+      });
     }
   }, [registered, resetDone]);
   useEffect(() => {
@@ -137,6 +143,7 @@ export default function LoginGate({
       setSession((current) => (current?.signed_in && current.user ? current : next));
       return next.error || "暂时无法读取账号信息，请重试。";
     }
+    if (!next.signed_in) setWelcomeUser(undefined);
     setSession(next);
     setConnectionError("");
     setError(next.error || "");
@@ -199,6 +206,7 @@ export default function LoginGate({
   function onSessionChange() {
     cancelSessionCheck();
     setSession(null);
+    setWelcomeUser(undefined);
     setConnectionError("");
     retrySessionCheck();
   }
@@ -209,6 +217,7 @@ export default function LoginGate({
     cancelSessionCheck();
     setChecking(false);
     setBusy(true);
+    setWelcomeUser(undefined);
     setError("");
     const version = ++generation.current;
     try {
@@ -229,6 +238,33 @@ export default function LoginGate({
           name: body.name,
           code: body.code,
         });
+        if (version !== generation.current) return;
+        if (result.registration_trial) {
+          try {
+            const next = await request("login", {
+              email: body.email,
+              password: body.password,
+            });
+            if (version !== generation.current) return;
+            if (
+              !next.signed_in ||
+              !next.user?.id ||
+              next.user.email.toLowerCase() !== String(body.email).toLowerCase()
+            ) {
+              throw new Error(next.error || tr("暂时无法读取账号信息，请重试。"));
+            }
+            receiveSession(next);
+            setRegister(false);
+            setVisible(false);
+            setWelcomeUser(next.user.id);
+            setRegistered(false);
+            setIssuedTrial(undefined);
+            return;
+          } catch (e) {
+            if (version !== generation.current) return;
+            setError(tr("注册已完成，自动登录失败，请手动登录。") + " " + (e as Error).message);
+          }
+        }
         setIssuedTrial(result.registration_trial);
         setRegister(false);
         setVisible(false);
@@ -237,6 +273,8 @@ export default function LoginGate({
       } else {
         const next = await request("login", body);
         if (version === generation.current) {
+          setRegistered(false);
+          setIssuedTrial(undefined);
           const failure = receiveSession(next);
           if (failure) setConnectionError(failure);
         }
@@ -248,7 +286,7 @@ export default function LoginGate({
       setBusy(false);
     }
   }
-  const user =
+  const user: Session["user"] =
     session?.required === false
       ? session.user || { name: tr("本地开发"), email: "local@r0.local" }
       : session?.signed_in
@@ -263,7 +301,11 @@ export default function LoginGate({
         </button>
       </div>
     );
-    return <>{children(user, onSessionChange, notice)}</>;
+    return (
+      <>
+        {children(user, onSessionChange, notice, Boolean(welcomeUser && welcomeUser === user.id))}
+      </>
+    );
   }
 
   const showLoginForm = session?.signed_in === false;
@@ -554,7 +596,11 @@ export default function LoginGate({
                 {recover
                   ? tr("新密码只需输入一次")
                   : register
-                    ? tr("注册完成后即可登录管理器")
+                    ? tr(
+                        trialOffer
+                          ? "体验套餐生效后自动登录并显示 API Key"
+                          : "注册完成后即可登录管理器",
+                      )
                     : tr("登录后自动登记当前设备")}
               </p>
             </form>

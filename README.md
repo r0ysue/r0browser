@@ -9,7 +9,7 @@
   <a href="#cli-快速上手"><strong>CLI 快速上手</strong></a> ·
   <a href="#浏览器指纹实测">指纹实测</a> ·
   <a href="#桌面管理器">管理器</a> ·
-  <a href="#接入本地-ai-助手">MCP</a> ·
+  <a href="#接入本地-ai-助手">Agent CLI</a> ·
   <a href="#用-python-查看已打开的标签页">SDK</a> ·
   <a href="README.en.md">English</a>
 </p>
@@ -20,7 +20,7 @@
 
 [Windows 安装](docs/cli.zh-CN.md#windows) · [Linux 安装](docs/cli.zh-CN.md#linux) · [虚拟机测试](docs/cli-linux-vm.zh-CN.md) · [首次运行](docs/cli.zh-CN.md#首次运行) · [命令速查](docs/cli.zh-CN.md#命令速查)
 
-**[官网下载 CLI 0.3.1](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-linux-x64.tar.gz)
+**[官网下载 CLI 0.3.2](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.2-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.2-linux-x64.tar.gz)
 
 Windows 运行安装器后重新打开 PowerShell。Linux 需要 x86_64、glibc 2.28 或更高版本。三个包都自带 CLI 运行时，无需 Python、编译器和桌面管理器。Windows 安装器未签名，安装前请按[安装指南](docs/cli.zh-CN.md)核对 SHA-256。完成安装后运行以下命令。
 
@@ -63,9 +63,10 @@ r0browser doctor --json
 
 </details>
 
-看到 `"ok": true` 后，运行以下命令登录并准备内核。启动需要联网和有效授权。首次创建环境会占用一个名额，CLI 会先询问。
+看到 `"ok": true` 后，在运行 CLI 的终端配置个人中心的 `R0_API_KEY`，无需输入邮箱密码。请先确认安装版本支持 `r0browser agent --help`。启动需要联网和有效授权。首次创建环境会占用一个名额，CLI 会先询问。
 
 ```sh
+r0browser auth status --json
 r0browser init
 r0browser list
 r0browser open
@@ -120,13 +121,11 @@ CLI 和管理器使用同一数据目录时，可以操作同一批环境。通�
 
 ## 接入本地 AI 助手
 
-在管理器的 **AI MCP** 页面，按说明配置同一台电脑上的 Codex、Claude Code 或其他支持 MCP 的客户端。先试一个只读请求。
+在管理器的 **Agent 工作台** 复制以下指令，交给能在本机执行命令的助手。
 
-> 调用 `profile_list`，按分组列出正在运行的环境，只显示名称和状态。
+> 用 R0Browser 操作浏览器。先运行 r0browser agent --json 检查授权与能力，按需运行 r0browser agent describe 操作名 --json 查询参数。优先复用我指定的环境，不要输出密钥。创建环境、付款、发布或删除前先向我确认。
 
-按上图的演示数据，你会看到「商城验收」下的「买家下单」和「商家发货」。
-
-工具会把标签、备注和起始网址等信息也传给 AI 客户端。请只使用可信客户端，在本机设置环境变量 `R0_API_KEY` 并重启 AI 客户端。它和 CLI、SDK 共用个人中心的密钥。管理器登录后默认匹配账号的 Key。旧的 MCP 令牌已停用，升级后请从「AI MCP 接入」重新复制配置。续费无需修改，重置后需更新本机变量并重启相关进程。
+工作台可以暂停、接管或结束浏览器任务。换对话时，先点击「允许移交」，再复制移交指令。详见 [Agent CLI](docs/cli.zh-CN.md#agent-工作台)。
 
 ## 用 Python 查看已打开的标签页
 

@@ -60,15 +60,15 @@ r0browser info --quick --json
 
 在线目录应包含适合 Linux 的版本，下载完成会显示可执行文件的路径，最后应看到 `"kernel_available": true`。若出现连接超时或 `release_error`，检查虚拟机的联网、DNS、系统时间和代理设置。此时还不用输入密码。
 
-## 4. 登录并核对套餐
+## 4. 通过 API Key 核对套餐
 
 ```bash
-r0browser login
-r0browser init --timeout 600
+r0browser auth status --json
+r0browser init --json --timeout 600
 r0browser doctor --full --json
 ```
 
-在终端提示时输入测试账号和密码。检查 `signed_in`、`account_verified`、`plan_active`、`kernel_available` 以及 `catalog_available`。完整检查通过且套餐还有名额时再继续。不要把密码、令牌、调试地址或完整账号输出发到公开渠道。
+先把测试账号的 Key 注入虚拟机的 `R0_API_KEY` 环境变量。检查 `signed_in`、`account_verified`、`plan_active`、`kernel_available` 以及 `catalog_available`。完整检查通过且套餐还有名额时再继续。不要把密码、令牌、调试地址或完整账号输出发到公开渠道。
 
 ## 5. 创建一个环境并打开网页
 
@@ -122,7 +122,7 @@ r0browser list --status running
 r0browser log list --limit 5
 ```
 
-确认同一个编号先变成 `stopped`，改备注后能搜到，再次启动后为 `running`。如需测试本地 MCP 服务，可在这时按 [MCP 连接步骤](cli.zh-CN.md#连接本机-mcp) 操作。
+确认同一个编号先变成 `stopped`，改备注后能搜到，再次启动后为 `running`。可在这时按 [Agent 接入步骤](cli.zh-CN.md#agent-工作台) 操作。
 
 ## 7. 释放名额并退出
 
