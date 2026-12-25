@@ -4,7 +4,7 @@
 
 Use the CLI to manage local browser profiles and the Python SDK to work with their tabs. Both run without the desktop Manager. Each profile keeps its own cookies, site data and settings on this computer.
 
-**[Download CLI 0.3.0](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-linux-x64.tar.gz)
+**[Download CLI 0.3.1](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-linux-x64.tar.gz)
 
 Choose one installation method. The standalone packages include a private runtime. Install from source if you also need the Python SDK. The browser engine downloads separately.
 
@@ -17,9 +17,11 @@ Use Windows 10 version 1809 or later on x64. Open PowerShell in a new empty dire
 ```powershell
 & {
     $ErrorActionPreference = "Stop"
-    $file = 'R0Browser-CLI-Setup-0.3.0-x64.exe'
-    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe' -OutFile $file -ErrorAction Stop
-    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne 'ba39c4857529633c9dbb9bfaab228da1f00cdbe218f1da89b80a7105d3a1552d') {
+    $file = 'R0Browser-CLI-Setup-0.3.1-x64.exe'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe' -OutFile $file -ErrorAction Stop
+    Invoke-WebRequest -Uri "https://www.r0browser.com/cli-packages/$file.sha256" -OutFile "$file.sha256" -ErrorAction Stop
+    $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
+    if ($expected -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {
         throw 'SHA-256 mismatch'
     }
     Start-Process -FilePath (Resolve-Path -LiteralPath $file).Path -Wait
@@ -34,7 +36,7 @@ r0browser --version
 r0browser doctor --json
 ```
 
-Expect version 0.3.0 and `"ok": true`. Continue to [First run](#first-run). Close the CLI before upgrading. Use Installed apps in Windows to uninstall.
+Expect version 0.3.1 and `"ok": true`. Continue to [First run](#first-run). Close the CLI before upgrading. Use Installed apps in Windows to uninstall.
 
 ### Portable ZIP
 
@@ -43,12 +45,14 @@ From a new empty directory, download, verify and extract the entire ZIP.
 ```powershell
 & {
     $ErrorActionPreference = "Stop"
-    $file = 'r0browser-cli-0.3.0-windows-x64.zip'
-    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip' -OutFile $file -ErrorAction Stop
-    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne 'd273384a7a3d98dfb937b04e169e6ae0615202bd677c2e0b07bd971cf0d086ac') {
+    $file = 'r0browser-cli-0.3.1-windows-x64.zip'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip' -OutFile $file -ErrorAction Stop
+    Invoke-WebRequest -Uri "https://www.r0browser.com/cli-packages/$file.sha256" -OutFile "$file.sha256" -ErrorAction Stop
+    $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
+    if ($expected -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {
         throw 'SHA-256 mismatch'
     }
-    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.0'
+    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.1'
     if (Test-Path -LiteralPath $dest) { throw "Directory exists: $dest" }
     Expand-Archive -LiteralPath $file -DestinationPath $dest
     Set-Location -LiteralPath $dest
@@ -100,11 +104,12 @@ Use an x86_64 distribution with glibc 2.28 or later. Check with `uname -m` and `
 (
   set -eu
   test "$(uname -m)" = x86_64
-  file='r0browser-cli-0.3.0-linux-x64.tar.gz'
-  dest="$HOME/.local/opt/r0browser-cli/0.3.0"
+  file='r0browser-cli-0.3.1-linux-x64.tar.gz'
+  dest="$HOME/.local/opt/r0browser-cli/0.3.1"
   mkdir -p "$HOME/.local/bin" "$HOME/.local/opt/r0browser-cli"
   curl --fail --location --show-error --output "$file" "https://www.r0browser.com/cli-packages/$file"
-  printf '%s  %s\n' 'cd87cc594e4c3ffa93294834a4ef36f2c867ba1f488f6bdc6710061b03c714b6' "$file" | sha256sum --check -
+  curl --fail --location --show-error --output "$file.sha256" "https://www.r0browser.com/cli-packages/$file.sha256"
+  sha256sum --check "$file.sha256"
   mkdir "$dest"
   tar -xzf "$file" --strip-components=1 -C "$dest"
   ln -sT "$dest/r0browser" "$HOME/.local/bin/r0browser"

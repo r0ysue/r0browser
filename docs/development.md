@@ -1,6 +1,6 @@
 # 本地构建与验收
 
-本仓库可独立运行 **管理器 0.2.0**，也可以构建 **Python、JavaScript 和 .NET SDK 0.3.0**。管理器的 React 界面和 Python 本地服务都在 [manager/](../manager/)。Python SDK 和 CLI 复用这份服务代码。构建不需要检出其他 R0Browser 工程。
+本仓库可独立运行 **管理器 0.2.0**，也可以构建 **Python、JavaScript 和 .NET SDK 0.3.1**。管理器的 React 界面和 Python 本地服务都在 [manager/](../manager/)。Python SDK 和 CLI 复用这份服务代码。构建不需要检出其他 R0Browser 工程。
 
 ## 运行管理器
 
@@ -61,9 +61,9 @@ $python = '.\.venv311\Scripts\python.exe'
 | 组件 | 代码和文档 | 本地输出 |
 | --- | --- | --- |
 | 管理器 | [前端](../manager/src/) · [本地服务](../manager/server.py) | `manager/dist/` |
-| Python 和 CLI | [源码](../packages/python/r0browser/) · [CLI 说明](../CLI.md) | `artifacts/r0browser-0.3.0-cp311-cp311-win_amd64.whl` |
-| JavaScript | [源码和类型声明](../packages/js/) · [使用说明](../packages/js/README.md) | `artifacts/r0browser-0.3.0.tgz` |
-| .NET 6 和 8 | [源码](../packages/dotnet/src/R0Browser/) · [使用说明](../packages/dotnet/README.md) | `artifacts/R0Browser.0.3.0.nupkg` 和符号包 |
+| Python 和 CLI | [源码](../packages/python/r0browser/) · [CLI 说明](../CLI.md) | `artifacts/r0browser-0.3.1-cp311-cp311-win_amd64.whl` |
+| JavaScript | [源码和类型声明](../packages/js/) · [使用说明](../packages/js/README.md) | `artifacts/r0browser-0.3.1.tgz` |
+| .NET 6 和 8 | [源码](../packages/dotnet/src/R0Browser/) · [使用说明](../packages/dotnet/README.md) | `artifacts/R0Browser.0.3.1.nupkg` 和符号包 |
 
 ## 运行示例和验收
 

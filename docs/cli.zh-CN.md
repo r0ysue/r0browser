@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [English](../CLI.md) · [Windows](#windows) · [Linux](#linux) · [首次运行](#首次运行) · [MCP](#连接本机-mcp) · [命令速查](#命令速查) · [排错](#排错)
 
-CLI 0.3.0 可以单独使用，也可以和桌面管理器共用环境。可先安装官网版并离线自检，再登录和下载浏览器内核。只运行命令行无需安装 Node.js、.NET 或桌面版。
+CLI 0.3.1 可以单独使用，也可以和桌面管理器共用环境。可先安装官网版并离线自检，再登录和下载浏览器内核。只运行命令行无需安装 Node.js、.NET 或桌面版。
 
 | 目标 | 准备工作 |
 | --- | --- |
@@ -11,7 +11,7 @@ CLI 0.3.0 可以单独使用，也可以和桌面管理器共用环境。可先�
 | 从已有管理器继续操作 | 使用相同的本机用户、服务模式和数据目录。先用 `info --quick` 和 `list` 检查 |
 | 在服务器上执行任务 | 使用 `--headless`。登录、内核及其系统运行库仍然需要 |
 
-**[官网 CLI 0.3.0](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-linux-x64.tar.gz)
+**[官网 CLI 0.3.1](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-linux-x64.tar.gz)
 
 选择一种方式即可。安装包包含 CLI 运行时，浏览器内核需单独下载。需要 Python SDK 时再按对应平台的源码步骤配置虚拟环境。
 
@@ -24,9 +24,11 @@ Windows 10 1809 或更新的 x64 系统。在新的空目录打开 PowerShell。
 ```powershell
 & {
     $ErrorActionPreference = "Stop"
-    $file = 'R0Browser-CLI-Setup-0.3.0-x64.exe'
-    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.0-x64.exe' -OutFile $file -ErrorAction Stop
-    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne 'ba39c4857529633c9dbb9bfaab228da1f00cdbe218f1da89b80a7105d3a1552d') {
+    $file = 'R0Browser-CLI-Setup-0.3.1-x64.exe'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.1-x64.exe' -OutFile $file -ErrorAction Stop
+    Invoke-WebRequest -Uri "https://www.r0browser.com/cli-packages/$file.sha256" -OutFile "$file.sha256" -ErrorAction Stop
+    $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
+    if ($expected -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {
         throw 'SHA-256 mismatch'
     }
     Start-Process -FilePath (Resolve-Path -LiteralPath $file).Path -Wait
@@ -41,7 +43,7 @@ r0browser --version
 r0browser doctor --json
 ```
 
-输出版本应为 0.3.0，离线自检应显示 `"ok": true`。现在可直接进入[首次运行](#首次运行)。升级时先退出 CLI，再运行新版安装器。可在 Windows 的“已安装的应用”中卸载。
+输出版本应为 0.3.1，离线自检应显示 `"ok": true`。现在可直接进入[首次运行](#首次运行)。升级时先退出 CLI，再运行新版安装器。可在 Windows 的“已安装的应用”中卸载。
 
 ### Windows 便携版
 
@@ -50,12 +52,14 @@ r0browser doctor --json
 ```powershell
 & {
     $ErrorActionPreference = "Stop"
-    $file = 'r0browser-cli-0.3.0-windows-x64.zip'
-    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.0-windows-x64.zip' -OutFile $file -ErrorAction Stop
-    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne 'd273384a7a3d98dfb937b04e169e6ae0615202bd677c2e0b07bd971cf0d086ac') {
+    $file = 'r0browser-cli-0.3.1-windows-x64.zip'
+    Invoke-WebRequest -Uri 'https://www.r0browser.com/cli-packages/r0browser-cli-0.3.1-windows-x64.zip' -OutFile $file -ErrorAction Stop
+    Invoke-WebRequest -Uri "https://www.r0browser.com/cli-packages/$file.sha256" -OutFile "$file.sha256" -ErrorAction Stop
+    $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
+    if ($expected -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {
         throw 'SHA-256 mismatch'
     }
-    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.0'
+    $dest = Join-Path $env:LOCALAPPDATA 'Programs\r0browser-cli-0.3.1'
     if (Test-Path -LiteralPath $dest) { throw "Directory exists: $dest" }
     Expand-Archive -LiteralPath $file -DestinationPath $dest
     Set-Location -LiteralPath $dest
@@ -116,11 +120,12 @@ $python = '.\.venv311\Scripts\python.exe'
 (
   set -eu
   test "$(uname -m)" = x86_64
-  file='r0browser-cli-0.3.0-linux-x64.tar.gz'
-  dest="$HOME/.local/opt/r0browser-cli/0.3.0"
+  file='r0browser-cli-0.3.1-linux-x64.tar.gz'
+  dest="$HOME/.local/opt/r0browser-cli/0.3.1"
   mkdir -p "$HOME/.local/bin" "$HOME/.local/opt/r0browser-cli"
   curl --fail --location --show-error --output "$file" "https://www.r0browser.com/cli-packages/$file"
-  printf '%s  %s\n' 'cd87cc594e4c3ffa93294834a4ef36f2c867ba1f488f6bdc6710061b03c714b6' "$file" | sha256sum --check -
+  curl --fail --location --show-error --output "$file.sha256" "https://www.r0browser.com/cli-packages/$file.sha256"
+  sha256sum --check "$file.sha256"
   mkdir "$dest"
   tar -xzf "$file" --strip-components=1 -C "$dest"
   ln -sT "$dest/r0browser" "$HOME/.local/bin/r0browser"
