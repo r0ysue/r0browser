@@ -49,7 +49,11 @@
     "puppeteer"
   ],
   "license": "LicenseRef-Proprietary",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/r0ysue/r0browser.git",
+    "directory": "packages/js"
+  },
   "peerDependencies": {
     "playwright": "*",
     "playwright-core": "*",
