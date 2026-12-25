@@ -44,6 +44,8 @@ class ReleaseTests(unittest.TestCase):
             for abi in ('cp311', 'cp312', 'cp313', 'cp314'):
                 path = directory / f'r0browser-1.2.3-{abi}-{abi}-win_amd64.whl'
                 with ZipFile(path, 'w') as archive:
+                    archive.writestr('r0browser_manager/', b'')
+                    archive.writestr('r0browser_manager/fonts/', b'')
                     for name in ('cli', 'launcher'):
                         archive.writestr(f'r0browser/{name}.py', '')
                     for name in ('server', 'cloud', 'kernel_manager', 'platform_compat'):

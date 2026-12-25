@@ -85,8 +85,10 @@ def check_wheels(directory, version):
             ):
                 archive.getinfo(name)
             modules = set()
-            for name in archive.namelist():
-                if not name.startswith('r0browser_manager/'):
+            # Linux wheel repair can add explicit ZIP directory entries.
+            for entry in archive.infolist():
+                name = entry.filename
+                if entry.is_dir() or not name.startswith('r0browser_manager/'):
                     continue
                 if name.endswith(('.pyd', '.so')):
                     modules.add(Path(name).name.split('.')[0])
