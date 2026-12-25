@@ -279,8 +279,10 @@ KERNEL_PROCESS_CHECK_SECONDS = 1
 ENVIRONMENT_LIMIT = 99
 DEFAULT_START_URL = 'https://www.browserscan.net/'
 API_KEY = ''
-MCP_TOKEN = ''
-MCP_TOKEN_FILE = DATA / 'mcp-token.dat'
+# Local UI/installer lifecycle only. Never use or return a browser API key here.
+CONTROL_TOKEN = ''
+CONTROL_TOKEN_FILE = DATA / 'manager-control.dat'
+MCP_SESSION_OWNER = None
 MCP_BROWSER_SESSION_TTL = 15 * 60
 MCP_BROWSER_SESSIONS = {}
 MCP_BROWSER_SESSIONS_LOCK = threading.RLock()
@@ -442,11 +444,25 @@ def api_key_fingerprint():
     return hashlib.sha256(API_KEY.encode()).hexdigest()[:16] if API_KEY else ''
 
 
-def normalize_mcp_token(value):
-    value = (value or '').strip()
-    if value and (len(value) < 24 or len(value) > 500 or any(char.isspace() for char in value)):
-        raise ValueError('MCP 本地令牌格式无效')
-    return value
+def mcp_api_key():
+    """The CLI uses the same key selection as a browser launch."""
+    key = normalize_api_key(API_KEY or cloud.browser_api_key())
+    if not key or not key.isascii():
+        raise ValueError('请先设置 R0_API_KEY 或登录管理器')
+    return key
+
+
+def mcp_key_valid(key):
+    if not key or len(key) > 500 or not key.isascii() or any(ch.isspace() for ch in key):
+        return False
+    if API_KEY:
+        if not hmac.compare_digest(key.encode(), API_KEY.encode()):
+            return False
+        result = cloud.http('client/api-key-leases/validate', {'api_key': key})
+    else:
+        # Require the signed-in account's current default key.
+        result = cloud.authenticated('me/api-keys/default/validate', {'api_key': key})
+    return isinstance(result, dict) and result.get('valid') is True
 
 
 def browser_args(port):
@@ -620,44 +636,21 @@ def event(name, action, detail=''):
         )
 
 
-def persist_mcp_token(value):
-    temp = MCP_TOKEN_FILE.with_suffix('.tmp')
-    temp.write_text(crypt(value), encoding='utf-8')
-    temp.replace(MCP_TOKEN_FILE)
-
-
-def configure_mcp_token(value=''):
-    """Load or create the manager-only MCP credential.
-
-    It is deliberately independent from R0_API_KEY / --r0-api-key. The value is
-    DPAPI-protected on disk and is never returned by the normal state endpoint.
-    """
-    global MCP_TOKEN
-    supplied = normalize_mcp_token(value)
-    if supplied:
-        MCP_TOKEN = supplied
-        return MCP_TOKEN
-    try:
-        if MCP_TOKEN_FILE.is_file():
-            stored = normalize_mcp_token(crypt(MCP_TOKEN_FILE.read_text(encoding='utf-8'), True))
-            if stored:
-                MCP_TOKEN = stored
-                return MCP_TOKEN
-    except Exception:
-        # A damaged or user-profile-bound token file is replaced with a new local token.
-        pass
-    MCP_TOKEN = secrets.token_urlsafe(32)
-    persist_mcp_token(MCP_TOKEN)
-    return MCP_TOKEN
-
-
-def rotate_mcp_token():
-    global MCP_TOKEN
-    MCP_TOKEN = secrets.token_urlsafe(32)
-    persist_mcp_token(MCP_TOKEN)
-    with MCP_BROWSER_SESSIONS_LOCK:
-        MCP_BROWSER_SESSIONS.clear()
-    return MCP_TOKEN
+def configure_control_token():
+    """Preserve the local desktop updater/shutdown handshake, even before login."""
+    global CONTROL_TOKEN
+    if CONTROL_TOKEN_FILE.is_file():
+        try:
+            saved = crypt(CONTROL_TOKEN_FILE.read_text(encoding='utf-8'), True)
+            if saved and saved.isascii() and len(saved) >= 32:
+                CONTROL_TOKEN = saved
+                return
+        except (ValueError, OSError, RuntimeError):
+            pass
+    CONTROL_TOKEN = secrets.token_urlsafe(32)
+    temp = CONTROL_TOKEN_FILE.with_suffix(f'.{os.getpid()}.tmp')
+    temp.write_text(crypt(CONTROL_TOKEN), encoding='utf-8')
+    temp.replace(CONTROL_TOKEN_FILE)
 
 
 cloud = CloudAccount(DATA, crypt, online_only=PACKAGED)
@@ -2216,7 +2209,7 @@ def listing():
         api_key_fingerprint=api_key_fingerprint(),
         api_key_auto_on_open=True,
         fingerprint_server_generation=True,
-        mcp_available=bool(MCP_TOKEN),
+        mcp_available=bool(API_KEY or cloud.load().get('tokens')),
         mcp_url='',
         proxies=saved_proxies(),
         groups=saved_groups(),
@@ -3872,15 +3865,19 @@ def mcp_request(payload):
     return {'jsonrpc': '2.0', 'id': request_id, 'result': result}
 
 
-def mcp_skill(url):
-    client_config = {
+def mcp_client_config(url):
+    return {
         'mcpServers': {
             'r0browser-manager': {
                 'url': url,
-                'headers': {'r0-api-key': MCP_TOKEN},
+                'headers': {'r0-api-key': '${R0_API_KEY}'},
             }
         }
     }
+
+
+def mcp_skill(url):
+    client_config = mcp_client_config(url)
     tool_sections = []
     for tool in MCP_TOOLS:
         tool_sections.append(
@@ -3894,12 +3891,12 @@ def mcp_skill(url):
             '# R0Browser Manager MCP',
             'Use this skill when the user asks you to create, list, open, close, or automate an R0Browser browser profile. Use the MCP tools instead of launching Chrome directly or connecting to raw CDP.',
             '## Connection',
-            f'- MCP URL: `{url}`\n- Transport: Streamable HTTP / JSON-RPC POST\n- Authentication header: `r0-api-key: {MCP_TOKEN}`\n- Scope: this MCP endpoint is reachable only from an agent running on the same computer as R0Browser Manager.',
+            f'- MCP URL: `{url}`\n- Transport: Streamable HTTP / JSON-RPC POST\n- Set the r0-api-key header from the R0_API_KEY environment variable. Never print the value.\n- Scope: this MCP endpoint is reachable only from an agent running on the same computer as R0Browser Manager.',
             f'Client configuration:\n\n```json\n{json.dumps(client_config, ensure_ascii=False, indent=2)}\n```',
             '## Required workflow',
             '1. Call `profile_list` and reuse an existing profile when possible.\n2. If a new profile is required, call `profile_create` and retain the returned profile ID.\n3. Call `profile_open` and wait for the profile to report `running`.\n4. Call `browser_connect` with the profile ID and retain the returned `session_id`.\n5. Call `browser_snapshot` before interacting so you have the current URL, title, visible text, and interactive elements.\n6. Pass `session_id` to every browser operation. Prefer selectors from the latest snapshot; use visible text or accessible labels when they are more reliable.\n7. After navigation or a major page change, call `browser_snapshot` again before the next interaction.\n8. Call `browser_tabs` when tab selection is ambiguous. Use `tab_index` to target a non-active tab.\n9. Call `profile_close` when the user asks to close the environment. Do not close it merely because one browser session expired.',
             '## Operating rules',
-            f'- Never invent `profile_id`, `session_id`, selectors, or tab indexes.\n- Browser sessions expire after {MCP_BROWSER_SESSION_TTL // 60} minutes of inactivity. If a session expires or the profile restarts, call `browser_connect` again.\n- Ask for confirmation before destructive or externally consequential actions such as submitting purchases, publishing content, deleting data, or sending messages.\n- Do not expose the MCP key, raw CDP address, cookies, passwords, or screenshots unless the user explicitly requests them.\n- `browser_navigate` accepts public HTTP(S) URLs and `about:blank`; local and private-network destinations are rejected.\n- If a tool returns an error, inspect it, refresh state with `profile_list` or `browser_snapshot`, and retry only when safe.',
+            f'- Never invent `profile_id`, `session_id`, selectors, or tab indexes.\n- Browser sessions expire after {MCP_BROWSER_SESSION_TTL // 60} minutes of inactivity. If a session expires or the profile restarts, call `browser_connect` again.\n- Ask for confirmation before destructive or externally consequential actions such as submitting purchases, publishing content, deleting data, or sending messages.\n- Never expose R0_API_KEY. Do not expose the raw CDP address, cookies, passwords, or screenshots unless the user explicitly requests them.\n- `browser_navigate` accepts public HTTP(S) URLs and `about:blank`; local and private-network destinations are rejected.\n- If a tool returns an error, inspect it, refresh state with `profile_list` or `browser_snapshot`, and retry only when safe.',
             '## Available tools',
             '\n\n'.join(tool_sections),
         ]
@@ -3910,14 +3907,12 @@ def mcp_config(port):
     url = f'http://127.0.0.1:{port}/mcp'
     return {
         'url': url,
-        'token': MCP_TOKEN,
+        'key_env': 'R0_API_KEY',
         'header_name': 'r0-api-key',
         'session_ttl_seconds': MCP_BROWSER_SESSION_TTL,
         'tools': [tool['name'] for tool in MCP_TOOLS],
         'tool_definitions': MCP_TOOLS,
-        'config': {
-            'mcpServers': {'r0browser-manager': {'url': url, 'headers': {'r0-api-key': MCP_TOKEN}}}
-        },
+        'config': mcp_client_config(url),
         'skill_markdown': mcp_skill(url),
     }
 
@@ -5702,17 +5697,26 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def mcp_authorized(self):
-        expected = f'127.0.0.1:{self.server.server_port}'
-        token = self.headers.get('r0-api-key', '')
-        return (
-            self.headers.get('Host') == expected
-            and bool(MCP_TOKEN)
-            and hmac.compare_digest(token, MCP_TOKEN)
-        )
+        global MCP_SESSION_OWNER
+        if not self.trusted():
+            return False
+        key = self.headers.get('r0-api-key', '')
+        try:
+            with cloud.lock:
+                if not mcp_key_valid(key):
+                    return False
+                owner = hashlib.sha256(key.encode()).digest()
+                with MCP_BROWSER_SESSIONS_LOCK:
+                    if MCP_SESSION_OWNER != owner:
+                        MCP_BROWSER_SESSIONS.clear()
+                        MCP_SESSION_OWNER = owner
+            return True
+        except (ValueError, OSError, RuntimeError, KeyError):
+            return False
 
     def handle_mcp(self):
         if not self.mcp_authorized():
-            return self.reply({'error': 'MCP 本地令牌无效'}, 401)
+            return self.reply({'error': '请检查 R0_API_KEY、当前账号和套餐有效期'}, 401)
         content_type = self.headers.get('Content-Type', '').split(';', 1)[0].strip().lower()
         if content_type != 'application/json':
             return self.reply({'error': 'MCP 请求必须使用 application/json'}, 415)
@@ -5766,8 +5770,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(client_updater.state())
         if self.path == '/api/client-update/check':
             return self.reply(client_updater.check())
+        if self.path == '/api/manager/control':
+            return self.reply({'token': CONTROL_TOKEN})
         if self.path == '/api/mcp/config':
-            return self.reply(mcp_config(self.server.server_port))
+            result = mcp_config(self.server.server_port)
+            # Prove ownership of the service before the CLI sends a credential to a port.
+            challenge = self.headers.get('X-R0-Challenge')
+            if challenge and re.fullmatch('[0-9a-f]{32}', challenge):
+                try:
+                    message = f'r0-mcp:{self.server.server_port}:{challenge}'.encode()
+                    result['proof'] = hmac.digest(mcp_api_key().encode(), message, 'sha256').hex()
+                except (ValueError, OSError, RuntimeError, KeyError):
+                    pass
+            return self.reply(result)
         if self.path == '/api/kernels':
             return self.reply(kernels.state(refresh_releases=False))
         if self.path == '/api/kernels/check':
@@ -5889,8 +5904,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('本地模式无需检测云端网络。')
                 return self.reply(network_report(DATA / 'logs'))
             if self.path == '/api/manager/shutdown':
-                if not MCP_TOKEN or not hmac.compare_digest(
-                    self.headers.get('r0-api-key', ''), MCP_TOKEN
+                if not CONTROL_TOKEN or not hmac.compare_digest(
+                    self.headers.get('r0-api-key', ''), CONTROL_TOKEN
                 ):
                     return self.reply({'error': '退出管理器需要本机令牌'}, 403)
                 with db() as c:
@@ -5939,8 +5954,8 @@ class Handler(BaseHTTPRequestHandler):
                 record_manager_event('CLIENT_UPDATE_DOWNLOAD', asset_id=body.get('asset_id'))
                 return self.reply(result, 202)
             if self.path == '/api/client-update/install':
-                if not MCP_TOKEN or not hmac.compare_digest(
-                    self.headers.get('r0-api-key', ''), MCP_TOKEN
+                if not CONTROL_TOKEN or not hmac.compare_digest(
+                    self.headers.get('r0-api-key', ''), CONTROL_TOKEN
                 ):
                     return self.reply({'error': '安装更新需要本机令牌'}, 403)
                 with db() as c:
@@ -6007,9 +6022,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(result)
             if self.path == '/api/cloud/logout':
                 return self.reply(cloud.logout())
-            if self.path == '/api/mcp/token/rotate':
-                rotate_mcp_token()
-                return self.reply(mcp_config(self.server.server_port))
             if self.path == '/api/kernels/check':
                 return self.reply(kernels.state(refresh_releases=True))
             if self.path == '/api/kernels/download':
@@ -6791,7 +6803,7 @@ def show_desktop_error(message):
 
 
 def bootstrap_runtime(
-    worker=False, api_key='', mcp_api_key='', auto_download=True, *, upload_diagnostics=True
+    worker=False, api_key='', auto_download=True, *, upload_diagnostics=True
 ):
     """Prepare the manager for its work.
 
@@ -6824,7 +6836,8 @@ def bootstrap_runtime(
         start_diagnostic_uploader(cloud, DATA)
         cloud.auth_network_log.start_uploader(lambda: cloud.mode, cloud.origins, MANAGER_VERSION)
     configure_api_key(api_key)
-    configure_mcp_token(mcp_api_key)
+    if not worker:
+        configure_control_token()
     init()
     return kernels
 
@@ -6856,9 +6869,6 @@ if __name__ == '__main__':
     parser.add_argument('--desktop', action='store_true')
     parser.add_argument('--port', type=int, default=19740)
     parser.add_argument('--r0-api-key', dest='api_key', default=os.environ.get('R0_API_KEY', ''))
-    parser.add_argument(
-        '--mcp-api-key', dest='mcp_api_key', default=os.environ.get('R0_MCP_API_KEY', '')
-    )
     args = parser.parse_args()
     if not args.worker and args.desktop:
         try:
@@ -6910,7 +6920,6 @@ if __name__ == '__main__':
         bootstrap_runtime(
             worker=bool(args.worker),
             api_key=args.api_key,
-            mcp_api_key=args.mcp_api_key,
         )
     except ValueError as exc:
         parser.error(str(exc))

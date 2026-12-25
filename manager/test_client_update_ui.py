@@ -54,7 +54,7 @@ class ClientUpdateUITests(KernelNavigationTests):
                 else:
                     self.update['job']['status'] = 'installing'
             route.fulfill(status=status, content_type='application/json', body=json.dumps(value))
-        elif path == '/api/mcp/config':
+        elif path == '/api/manager/control':
             route.fulfill(
                 content_type='application/json', body=json.dumps({'token': 'fixture-token'})
             )

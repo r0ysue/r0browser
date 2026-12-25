@@ -126,7 +126,7 @@ Open **AI MCP** in Manager and follow the setup instructions for Codex, Claude C
 
 With the sample data above, you should see Buyer and Seller under Store QA.
 
-The tool also returns tags, notes and start URLs to your AI client. Use a trusted client and keep the local access token in your configuration private.
+The tool also returns tags, notes and start URLs to your AI client. Set `R0_API_KEY` from your account in the trusted AI client’s environment and restart the client. Manager defaults to the signed-in account’s key. Replace legacy MCP token settings with a fresh configuration from **AI MCP** after upgrading. Renewal keeps your key. After a reset update the variable and restart affected processes.
 
 ## Read open tabs with Python
 

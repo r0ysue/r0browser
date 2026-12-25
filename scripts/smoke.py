@@ -53,7 +53,7 @@ def check_manager(tmp, env, chromium):
                     raise
                 time.sleep(.2)
         assert Path(state['data_dir']).resolve() == (tmp / 'data').resolve()
-        assert not state['profiles'] and state['mcp_available']
+        assert not state['profiles'] and not state['mcp_available']
         assert state['manager_version'] == (ROOT / 'VERSION').read_text().strip()
         browser = chromium.launch(headless=True, **CHROME)
         try:

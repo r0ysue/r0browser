@@ -67,7 +67,7 @@ class QuitTests(unittest.TestCase):
 
     def test_quit_reads_the_local_token_first(self):
         text = source()
-        self.assertIn('api/mcp/config', text)
+        self.assertIn('api/manager/control', text)
         self.assertIn('r0-api-key', text)
 
     def test_a_refusal_keeps_the_manager_open(self):

@@ -58,7 +58,6 @@ def _public(value):
                 'token',
                 'tokens',
                 'api_key',
-                'mcp_api_key',
             }
         }
     if isinstance(value, (tuple, list)):
@@ -1199,35 +1198,15 @@ def _mcp_port(value, *, dynamic=False):
 
 def cmd_mcp_config(args, server):
     config = server.mcp_config(args.port)
-    # The nested client settings and skill text contain copies of the token.
-    # Keep existing explicit client exports, but never expose it in routine JSON.
-    if args.json or args.format == 'json':
-        fields = ('url', 'header_name', 'session_ttl_seconds', 'tools', 'tool_definitions')
-        data = config if args.show_token else {k: config[k] for k in fields if k in config}
+    if args.json or args.format in ('json', 'claude'):
+        # Claude Code expands environment references in a project .mcp.json.
+        data = config['config'] if args.format == 'claude' else config
         return out(args, data, [json.dumps(data, ensure_ascii=False, indent=2)])
-    if args.format == 'claude':
-        settings = json.dumps(
-            {
-                'type': 'http',
-                'url': config['url'],
-                'headers': {config['header_name']: config['token']},
-            },
-            ensure_ascii=False,
-        )
-        # Keep the entire JSON argument intact when pasted into PowerShell or sh.
-        if os.name == 'nt':
-            quoted = "'" + settings.replace("'", "''") + "'"
-        else:
-            import shlex
-
-            quoted = shlex.quote(settings)
-        command = 'claude mcp add-json --scope user r0browser-manager ' + quoted
-        return out(args, config, [command, 'claude mcp list'])
     if args.format == 'codex':
         block = (
             '[mcp_servers.r0browser-manager]\n'
             f'url = "{config["url"]}"\n'
-            f'http_headers = {{ "{config["header_name"]}" = {json.dumps(config["token"])} }}\n'
+            f'env_http_headers = {{ "{config["header_name"]}" = "R0_API_KEY" }}\n'
             'default_tools_approval_mode = "writes"'
         )
         return out(args, config, [block])
@@ -1237,12 +1216,7 @@ def cmd_mcp_config(args, server):
         tr(f'地址：{config["url"]}', f'Address: {config["url"]}'),
         tr(f'请求头：{config["header_name"]}', f'Header: {config["header_name"]}'),
     ]
-    if args.show_token:
-        lines.append(tr(f'令牌：{config["token"]}', f'Token: {config["token"]}'))
-    else:
-        lines.append(
-            tr('令牌：使用 --show-token 显示', 'Token: hidden (use --show-token to display)')
-        )
+    lines.append(tr('密钥环境变量：R0_API_KEY', 'Key environment variable: R0_API_KEY'))
     lines.append(tr(f'工具数：{len(config["tools"])}', f'Tools: {len(config["tools"])}'))
     return out(args, config, lines)
 
@@ -1272,38 +1246,6 @@ def cmd_mcp_tools(args, server):
     return out(args, tools, lines)
 
 
-def cmd_mcp_rotate_token(args, server):
-    from .mcp_client import rotate
-
-    if args.mcp_api_key.strip():
-        raise cli_setup.CliError(
-            'MCP_TOKEN_OVERRIDE',
-            tr(
-                '正在使用指定的 MCP 令牌。请取消 R0_MCP_API_KEY 或 --mcp-api-key 后再轮换本地令牌。',
-                'An explicit MCP token is active. Unset R0_MCP_API_KEY or omit --mcp-api-key before rotating the local token.',
-            ),
-        )
-    _confirm(
-        args,
-        tr(
-            '重新生成 MCP 令牌会立即断开已接入的 AI 客户端，是否继续？',
-            'Rotating the MCP token disconnects all connected AI clients. Continue?',
-        ),
-    )
-    rotate(server, args.port)
-    return out(
-        args,
-        {'ok': True, 'rotated': True},
-        [
-            tr('MCP 本地令牌已重新生成', 'MCP token rotated'),
-            tr(
-                '查看新令牌：r0browser mcp config --show-token',
-                'View: r0browser mcp config --show-token',
-            ),
-        ],
-    )
-
-
 def cmd_mcp_call(args, server):
     from . import mcp_client
 
@@ -1325,7 +1267,7 @@ def cmd_mcp_call(args, server):
     # A short-lived CLI process cannot retain the session from browser_connect.
     # Profile-only actions remain usable without a running service.
     if args.tool.startswith('browser_') or args.port is not None:
-        result = mcp_client.call(args.port or DEFAULT_PORT, server.MCP_TOKEN, args.tool, arguments)
+        result = mcp_client.call(args.port or DEFAULT_PORT, server.mcp_api_key(), args.tool, arguments)
     else:
         result = server.mcp_tool_call(args.tool, arguments)
     payload = mcp_client.unpack(result)
@@ -1784,7 +1726,7 @@ def cmd_serve(args, server):
         else:
             print(tr(f'本地接口：{url}', f'Local HTTP: {url}'), flush=True)
             print(tr(f'MCP 地址：{url}/mcp', f'MCP URL: {url}/mcp'), flush=True)
-            print(f'r0browser mcp config --port {httpd.server_port} --show-token', flush=True)
+            print(f'r0browser mcp config --port {httpd.server_port} --format codex', flush=True)
             print(tr('按 Ctrl+C 结束。', 'Press Ctrl+C to stop.'), flush=True)
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -1925,7 +1867,7 @@ def doctor(args):
         ),
     ]
     if report['ok'] and (args.full or args.fix):
-        server = core.prepare(api_key=args.api_key, mcp_api_key=args.mcp_api_key)
+        server = core.prepare(api_key=args.api_key)
         report['scope'] = 'full'
         if args.fix and not server.listing().get('kernel_available'):
             _confirm(
@@ -2032,15 +1974,6 @@ def build_parser():
         default=os.environ.get('R0_API_KEY', ''),
         help=tr(
             '浏览器 API Key，默认取环境变量 R0_API_KEY', 'Browser API key (default: R0_API_KEY)'
-        ),
-    )
-    parser.add_argument(
-        '--mcp-api-key',
-        dest='mcp_api_key',
-        default=os.environ.get('R0_MCP_API_KEY', ''),
-        help=tr(
-            'MCP 本机令牌，默认取环境变量 R0_MCP_API_KEY',
-            'Local MCP token (default: R0_MCP_API_KEY)',
         ),
     )
     parser.add_argument(
@@ -2478,30 +2411,18 @@ def build_parser():
         help=tr('serve 用的端口', 'Local server port'),
     )
     mcp_config.add_argument(
-        '--show-token', action='store_true', help=tr('把令牌一起显示', 'Include the token')
-    )
-    mcp_config.add_argument(
         '--format',
         default='text',
         choices=['text', 'json', 'claude', 'codex', 'skill'],
         help=tr(
-            '导出格式。claude、codex 和 skill 包含本机私密令牌',
-            'Export format. claude, codex and skill include the private local token',
+            '导出格式。配置引用环境变量 R0_API_KEY',
+            'Export format. Settings reference the R0_API_KEY environment variable',
         ),
     )
     mcp_config.set_defaults(run=cmd_mcp_config)
 
     mcp_tools = mcp_actions.add_parser('tools', help=tr('列出 MCP 的工具', 'List MCP tools'))
     mcp_tools.set_defaults(run=cmd_mcp_tools)
-
-    mcp_rotate = mcp_actions.add_parser(
-        'rotate-token', help=tr('重新生成 MCP 令牌', 'Rotate the MCP token')
-    )
-    mcp_rotate.add_argument('--port', type=_mcp_port, default=DEFAULT_PORT)
-    mcp_rotate.add_argument(
-        '--yes', action='store_true', help=tr('确认轮换令牌', 'Confirm token rotation')
-    )
-    mcp_rotate.set_defaults(run=cmd_mcp_rotate_token)
 
     mcp_call = mcp_actions.add_parser('call', help=tr('调用一个 MCP 工具', 'Call an MCP tool'))
     mcp_call.add_argument('tool')
@@ -2764,7 +2685,6 @@ def main(argv=None):
         # Read-only commands must never kick off daemon downloads.
         server = core.prepare(
             api_key=args.api_key,
-            mcp_api_key=args.mcp_api_key,
             offline=args.group_name == 'cache' or getattr(args, 'quick', False),
         )
         args.run(args, server)

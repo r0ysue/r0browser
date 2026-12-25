@@ -24,7 +24,7 @@ def load_manager():
     )
 
 
-def prepare(api_key='', mcp_api_key='', auto_download=False, *, worker=False, offline=False):
+def prepare(api_key='', auto_download=False, *, worker=False, offline=False):
     """Load the manager, prepare it and return its server module.
 
     The preparation is the same one the desktop client does: the kernel
@@ -38,7 +38,6 @@ def prepare(api_key='', mcp_api_key='', auto_download=False, *, worker=False, of
     server.bootstrap_runtime(
         worker=worker,
         api_key=api_key,
-        mcp_api_key=mcp_api_key,
         auto_download=auto_download,
         upload_diagnostics=not offline,
     )

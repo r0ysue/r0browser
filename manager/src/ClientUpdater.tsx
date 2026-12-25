@@ -168,7 +168,7 @@ export default function ClientUpdater({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/mcp/config");
+      const response = await fetch("/api/manager/control");
       if (!response.ok) throw new Error(tr("无法连接管理器，请确认后台状态"));
       const config = await response.json();
       if (!config.token) throw new Error(tr("安装更新需要本机令牌"));

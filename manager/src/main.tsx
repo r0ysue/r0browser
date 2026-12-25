@@ -2190,7 +2190,7 @@ function App({
                 <dd>{tr("独立用户目录；删除环境记录时保留磁盘数据")}</dd>
                 <dt>{tr("AI MCP")}</dt>
                 <dd>
-                  {tr("本机 AI 自动化入口，使用独立令牌并按环境隔离浏览器会话。")}
+                  {tr("本机 AI 与 CLI 共用 R0_API_KEY，浏览器会话按环境隔离。")}
                   <button className="secondary settings-link" onClick={() => setPage("AI MCP")}>
                     <Bot size={14} />
                     {tr("打开 AI MCP 接入")}

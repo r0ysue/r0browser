@@ -807,11 +807,24 @@ class CloudAccount:
         if (
             len(parts) != 3
             or parts[0] != 'orders'
-            or parts[2] not in ('check', 'open', 'checkout')
+            or parts[2] not in ('check', 'open', 'checkout', 'account')
             or body is None
         ):
             raise ValueError('无效支付操作')
         order_id = str(uuid.UUID(parts[1]))
+        if parts[2] == 'account':
+            import webbrowser
+
+            order = self.authenticated('me/payments/orders/' + order_id + '/check', {})
+            if not (
+                order.get('kind') == 'PLAN' and order.get('status') == 'PAID'
+                and order.get('environment') == 'PRODUCTION' and order.get('fulfilled_at')
+            ):
+                raise ValueError('套餐尚未开通')
+            site = 'http://localhost:3000' if self.mode == 'local' else 'https://www.r0browser.com'
+            if not webbrowser.open(site + '/account#plan-order=' + order_id):
+                raise ValueError('无法打开个人中心，请在官网查看。')
+            return {'opened': True}
         action = 'check' if parts[2] == 'check' else 'checkout'
         order = self.authenticated('me/payments/orders/' + order_id + '/' + action, {})
         if parts[2] == 'open':

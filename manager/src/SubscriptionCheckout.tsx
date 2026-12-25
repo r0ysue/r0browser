@@ -52,12 +52,21 @@ export default function SubscriptionCheckout({ plan, expansion, onClose, onPaid 
   const [provider, setProvider] = useState("ALIPAY");
   const expansionQuote = expansion && "quote" in expansion ? expansion.quote : null;
   const paymentId = expansion && "paymentId" in expansion ? expansion.paymentId : null;
+  const planFulfilled =
+    !expansion &&
+    order?.status === "PAID" &&
+    order.environment === "PRODUCTION" &&
+    !!order.fulfilled_at;
   const expansionAwaitingActivation =
     !!expansion &&
     order?.status === "PAID" &&
     order.environment !== "SANDBOX" &&
     !order.fulfilled_at;
-  const awaitingResult = order?.status === "PENDING" || expansionAwaitingActivation;
+  const awaitingResult =
+    order?.status === "PENDING" ||
+    (order?.status === "PAID" &&
+      order.environment === "PRODUCTION" &&
+      !order.fulfilled_at);
   const title = expansion ? "扩容支付" : "套餐开通 / 续费";
   const titleId = expansion ? "expansion-payment-title" : "subscription-title";
   const requestIds = useRef<Record<string, string>>({}),
@@ -101,12 +110,34 @@ export default function SubscriptionCheckout({ plan, expansion, onClose, onPaid 
     if (visible) dialog.current?.showModal();
     else dialog.current?.close();
   }, [visible]);
+  async function openAccount(id: string) {
+    try {
+      await request("orders/" + id + "/account", {});
+    } catch {
+      setError(t("无法打开个人中心，请在官网查看。"));
+    }
+  }
   function received(value: Row) {
     setOrder(value);
-    const fulfilled = !expansion || value.environment === "SANDBOX" || value.fulfilled_at;
-    if (value.status === "PAID" && fulfilled && !paidIds.current.has(value.id)) {
+    const fulfilled = value.environment === "SANDBOX" || value.fulfilled_at;
+    if (
+      value.status === "PAID" &&
+      fulfilled &&
+      !paidIds.current.has(value.id)
+    ) {
       paidIds.current.add(value.id);
       paidCallback.current();
+      // Alipay already opens the return page. QR payments stay in Manager.
+      if (
+        !expansion &&
+        order &&
+        order.id === value.id &&
+        awaitingResult &&
+        value.provider === "WECHAT" &&
+        value.environment === "PRODUCTION" &&
+        value.fulfilled_at
+      )
+        void openAccount(value.id);
       if (!expansion) load();
     }
   }
@@ -351,6 +382,8 @@ export default function SubscriptionCheckout({ plan, expansion, onClose, onPaid 
                   {t("刷新")}
                 </button>
               </>
+            ) : order.status === "PAID" && awaitingResult ? (
+              <p>{t("已支付")}</p>
             ) : order.status === "PAID" ? (
               <div className="subscription-success">
                 <CheckCircle2 size={32} />
@@ -363,6 +396,19 @@ export default function SubscriptionCheckout({ plan, expansion, onClose, onPaid 
                         : "支付成功，套餐已开通 / 续费",
                   )}
                 </strong>
+                {planFulfilled && (
+                  <>
+                    <button
+                      className="primary"
+                      type="button"
+                      onClick={() => void openAccount(order.id)}
+                    >
+                      <ExternalLink size={16} />
+                      {t("前往个人中心查看 API Key 和套餐有效期")}
+                    </button>
+                    <small>{t("请在系统浏览器中登录购买套餐的账号。")}</small>
+                  </>
+                )}
               </div>
             ) : order.status === "CLOSED" ? (
               <p>
@@ -437,7 +483,7 @@ export default function SubscriptionCheckout({ plan, expansion, onClose, onPaid 
           </p>
         )}
         <button className="secondary subscription-close" disabled={busy} onClick={close}>
-          {t(order?.status === "PAID" && !expansionAwaitingActivation ? "完成" : "稍后处理")}
+          {t(order?.status === "PAID" && !awaitingResult ? "完成" : "稍后处理")}
         </button>
       </dialog>
     </>

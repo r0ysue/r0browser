@@ -15,7 +15,7 @@ export default function ManagerShell({ children }: { children: ReactNode }) {
     setBusy(true);
     setError("");
     try {
-      const configResponse = await fetch("/api/mcp/config");
+      const configResponse = await fetch("/api/manager/control");
       if (!configResponse.ok) throw new Error("无法连接管理器，请确认后台状态");
       const config = await configResponse.json();
       const response = await fetch("/api/manager/shutdown", {

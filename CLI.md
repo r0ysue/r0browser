@@ -215,7 +215,7 @@ r0browser mcp config --json
 
 If Manager is running, use its MCP endpoint. Otherwise, start `r0browser serve --port 0` and leave it running. In a second terminal using the same data directory, run `r0browser mcp config --port PORT --json` with the port printed by the server. Use that same port for session commands. Press Ctrl+C in the server terminal to stop it.
 
-The default JSON configuration omits the token. Explicit client exports such as `--format codex` and `--show-token` reveal it. Keep them private. Even read-only tools such as `profile_list` can return profile notes, tags and URLs.
+Set `R0_API_KEY` in your AI client’s environment to the same key used by Manager or `serve`. Refresh any old MCP configuration. The Codex export references the variable in `env_http_headers`. Merge the Claude export into your project’s `.mcp.json`. Never paste your key into a chat. Even read-only tools such as `profile_list` can return profile notes, tags and URLs.
 
 ### Scripting
 

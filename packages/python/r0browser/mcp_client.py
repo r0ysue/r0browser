@@ -9,10 +9,12 @@ from .cli_setup import CliError
 from .language import tr
 
 
-def _request(port, path, *, token=None, payload=None):
+def _request(port, path, *, token=None, payload=None, challenge=None):
     # HTTPConnection never uses proxy settings or follows redirects. The caller
     # supplies a port only, never a URL or a host obtained from the response.
     headers = {'Host': f'127.0.0.1:{port}'}
+    if challenge:
+        headers['X-R0-Challenge'] = challenge
     body = None
     if token is not None:
         headers.update({'Content-Type': 'application/json', 'r0-api-key': token})
@@ -25,8 +27,8 @@ def _request(port, path, *, token=None, payload=None):
                 raise CliError(
                     'MCP_AUTH_FAILED' if response.status in (401, 403) else 'MCP_CALL_FAILED',
                     tr(
-                        f'本机 MCP 服务返回 HTTP {response.status}，请核对端口和令牌',
-                        f'Local MCP returned HTTP {response.status}. Check the port and token.',
+                        f'本机 MCP 服务返回 HTTP {response.status}，请核对端口和 R0_API_KEY',
+                        f'Local MCP returned HTTP {response.status}. Check the port and R0_API_KEY.',
                     ),
                 )
             # Screenshots can be large. Bound the response even for a wrong port.
@@ -57,20 +59,21 @@ def _request(port, path, *, token=None, payload=None):
 def _post(port, token, path, payload):
     # Check ownership before sending our credential to a listening port. Never
     # take the token, address or header for the request from the peer.
-    peer = _request(port, '/api/mcp/config')
-    other = peer.get('token')
+    challenge = token_hex(16)
+    peer = _request(port, '/api/mcp/config', challenge=challenge)
+    proof = peer.get('proof')
+    expected = hmac.digest(token.encode(), f'r0-mcp:{port}:{challenge}'.encode(), 'sha256').hex()
     if (
         not token
-        or not token.isascii()
-        or not isinstance(other, str)
-        or not hmac.compare_digest(other.encode(), token.encode())
+        or not isinstance(proof, str)
+        or not hmac.compare_digest(proof.encode(), expected.encode())
         or peer.get('url') != f'http://127.0.0.1:{port}/mcp'
     ):
         raise CliError(
             'MCP_AUTH_FAILED',
             tr(
-                '本机 MCP 服务与当前用户的配置不匹配，请核对 --port 和 R0_MCP_API_KEY',
-                'Local MCP does not match this user. Check --port and R0_MCP_API_KEY.',
+                '本机 MCP 服务与当前用户的配置不匹配，请核对 --port 和 R0_API_KEY',
+                'Local MCP does not match this user. Check --port and R0_API_KEY.',
             ),
         )
     return _request(port, path, token=token, payload=payload)
@@ -93,23 +96,6 @@ def call(port, token, tool, arguments):
     ):
         raise CliError('MCP_INVALID_RESPONSE', tr('本机 MCP 调用失败', 'Local MCP call failed'))
     return response['result']
-
-
-def rotate(server, port):
-    # An offline rotation while Manager is running would leave the old token
-    # valid in its memory and break all subsequent CLI calls.
-    lock = server.ProcessFileLock(server.DATA / 'manager.lock', timeout=0)
-    try:
-        lock.__enter__()
-    except ValueError:
-        result = _post(port, server.MCP_TOKEN, '/api/mcp/token/rotate', {})
-        if not result.get('token') or result['token'] == server.MCP_TOKEN:
-            raise CliError('MCP_CALL_FAILED', tr('MCP 令牌更新失败', 'MCP token rotation failed'))
-    else:
-        try:
-            server.rotate_mcp_token()
-        finally:
-            lock.__exit__(None, None, None)
 
 
 def unpack(result):

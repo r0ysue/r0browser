@@ -1,4 +1,23 @@
 const translations: Record<string, string> = {
+  密钥环境变量: "Key environment variable",
+  "本机 AI 与 CLI 共用 R0_API_KEY，浏览器会话按环境隔离。":
+    "Local AI and CLI share R0_API_KEY. Browser sessions are isolated per profile.",
+  "在 AI 客户端的环境变量 R0_API_KEY 中设置个人中心的密钥。管理器默认匹配登录账号的 Key，显式配置时使用指定的 Key。":
+    "Set R0_API_KEY in your AI client to the key from your account. Manager uses the signed-in account’s key unless explicitly configured.",
+  "上述配置和 Skill 只引用环境变量。请勿将密钥粘贴到聊天窗口。":
+    "The configuration and Skill only reference an environment variable. Never paste your key into a chat.",
+  "Codex 配置已复制。": "Codex configuration copied.",
+  "复制 Codex 配置": "Copy Codex configuration",
+  "设置 R0_API_KEY 后重启 Codex，在 /mcp 中确认连接。":
+    "Set R0_API_KEY, restart Codex, then check the connection in /mcp.",
+  "将以下内容合并到项目的 .mcp.json 文件中。":
+    "Merge the following into the project’s .mcp.json file.",
+  "前往个人中心查看 API Key 和套餐有效期":
+    "View API key and plan expiration in your account",
+  "请在系统浏览器中登录购买套餐的账号。":
+    "Sign in to the purchasing account in your browser.",
+  "无法打开个人中心，请在官网查看。":
+    "Could not open your account. Visit the website to view it.",
   服务模式: "Service mode",
   上线模式: "Online mode",
   本地模式: "Local mode",
@@ -700,8 +719,6 @@ const translations: Record<string, string> = {
   "AI MCP": "AI MCP",
   "让 AI 安全调用本机浏览器环境与页面操作。":
     "Let AI safely control local browser profiles and page actions.",
-  "本机 AI 自动化入口，使用独立令牌并按环境隔离浏览器会话。":
-    "Local AI automation entry with a separate token and isolated browser sessions.",
   "打开 AI MCP 接入": "Open AI MCP setup",
   "AI MCP 接入": "AI MCP setup",
   "让 Codex、Claude、Cursor 等 AI 在本机安全地管理环境并操作已打开的浏览器。浏览器内核不需要任何改动。":
@@ -714,33 +731,19 @@ const translations: Record<string, string> = {
   请求头: "Request header",
   复制: "Copy",
   "MCP 地址已复制。": "MCP URL copied.",
-  隐藏令牌: "Hide token",
-  显示令牌: "Show token",
-  复制令牌: "Copy token",
-  "MCP 本地令牌已复制。": "Local MCP token copied.",
   浏览器会话: "Browser session",
   "每次 browser_connect 都会创建独立会话，空闲 {0} 分钟后失效。":
     "Each browser_connect creates an isolated session that expires after {0} minutes of inactivity.",
   "复制 MCP 配置": "Copy MCP configuration",
   "MCP 配置已复制，可粘贴到 AI 客户端。": "MCP configuration copied. Paste it into your AI client.",
-  重新生成令牌: "Regenerate token",
-  "重新生成 MCP 令牌会立即断开已接入的 AI 客户端，是否继续？":
-    "Regenerating the MCP token immediately disconnects connected AI clients. Continue?",
-  "MCP 本地令牌已重新生成。": "Local MCP token regenerated.",
   接入方式: "Connect an AI client",
   "在支持自定义 MCP Server 的 AI 客户端中粘贴配置，然后先让 AI 调用 profile_list 验证连接。":
     "Paste the configuration into an AI client that supports custom MCP servers, then ask it to call profile_list to verify the connection.",
-  "示例中的令牌为占位符；请使用“复制 MCP 配置”取得本机实际令牌。不要把令牌发送到聊天、截图或代码仓库。":
-    "The token in this example is a placeholder. Use Copy MCP configuration for the real local token. Never share it in chats, screenshots, or code repositories.",
-  "以上配置已包含当前本机的明文 r0-api-key，可直接复制使用。请勿提交到代码仓库或发送给不可信的人。":
-    "The configuration above contains this computer's plaintext r0-api-key and is ready to use. Do not commit it or send it to untrusted people.",
   "通用 Agent Skill": "Universal Agent Skill",
   "复制下面完整的 SKILL.md 给任意支持工具调用的 Agent，它就能了解连接方式、标准流程、工具用途和全部参数。":
     "Copy the complete SKILL.md below to any tool-capable agent so it understands the connection, workflow, tool purposes, and all parameters.",
   "复制完整 Skill": "Copy full Skill",
   "完整 Agent Skill 已复制。": "Complete Agent Skill copied.",
-  "Skill 中包含当前明文 r0-api-key，只能交给在本机运行且受信任的 Agent。重新生成令牌后需要重新复制。":
-    "The Skill contains the current plaintext r0-api-key. Give it only to a trusted agent running on this computer. Copy it again after rotating the key.",
   "AI 可调用的操作": "AI tools",
   "先打开环境，再创建浏览器会话；后续页面操作必须携带该会话 ID。":
     "Open a profile first, then create a browser session. Page actions must include that session ID.",
@@ -751,22 +754,7 @@ const translations: Record<string, string> = {
   Codex: "Codex",
   "将以下内容添加到 ~/.codex/config.toml；Codex CLI 与桌面 IDE 扩展都读取此配置。":
     "Add this to ~/.codex/config.toml. Both Codex CLI and the desktop IDE extension read this configuration.",
-  "从上方复制 MCP 令牌": "copy the MCP token above",
-  "含令牌的 Codex 配置已复制。": "Codex configuration with the local token copied.",
-  "复制含令牌的 Codex 配置": "Copy Codex config with token",
-  "重启 Codex 后在 /mcp 中确认 r0browser-manager 已连接。此方式会将令牌写入本机配置，请勿提交该文件。":
-    "Restart Codex, then use /mcp to confirm r0browser-manager is connected. This writes the token to local configuration; do not commit that file.",
   "Claude Code": "Claude Code",
-  "在同一个 PowerShell 中先设置令牌，再将服务添加到用户范围。":
-    "Set the token and add the user-scoped server in the same PowerShell session.",
-  设置当前终端的本地令牌: "Set the local token for this terminal",
-  "PowerShell 令牌命令已复制。": "PowerShell token command copied.",
-  "复制 PowerShell 令牌命令": "Copy PowerShell token command",
-  "令牌只保留在当前 PowerShell 会话；关闭该终端后自动失效。":
-    "The token stays only in this PowerShell session and is cleared when the terminal closes.",
-  "添加 Claude Code MCP 服务": "Add the Claude Code MCP server",
-  "Claude Code 命令已复制。": "Claude Code command copied.",
-  "复制 Claude Code 命令": "Copy Claude Code command",
   "重启 Claude Code 后执行 /mcp；出现 r0browser-manager 即表示接入完成。":
     "Restart Claude Code and run /mcp. r0browser-manager appearing there confirms the connection.",
   "管理器使用已安装并选中的 R0Browser 内核。":

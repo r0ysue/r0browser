@@ -254,7 +254,7 @@ class ClientUpdateTests(unittest.TestCase):
             BaseHTTPRequestHandler=BaseHTTPRequestHandler,
             json=json,
             hmac=hmac,
-            MCP_TOKEN='fixture-token',
+            CONTROL_TOKEN='fixture-token',
             SHUTTING_DOWN=False,
             db=lambda: connection,
             kernels=kernels,

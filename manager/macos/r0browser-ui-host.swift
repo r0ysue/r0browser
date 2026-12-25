@@ -288,7 +288,7 @@ final class HostController: NSObject, NSApplicationDelegate, WKNavigationDelegat
 
     /// Read the local token the service wants for a shutdown.
     private func localToken(base: URL) -> String? {
-        var request = URLRequest(url: base.appendingPathComponent("api/mcp/config"))
+        var request = URLRequest(url: base.appendingPathComponent("api/manager/control"))
         request.timeoutInterval = 5
         guard let (status, data) = send(request), status == 200 else { return nil }
         guard let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {

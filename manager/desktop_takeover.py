@@ -93,9 +93,14 @@ def _require_idle(data, database, kernel_root):
 
 def _request_shutdown(port, process):
     with closing(http.client.HTTPConnection('127.0.0.1', port, timeout=3)) as connection:
-        connection.request('GET', '/api/mcp/config')
-        response = connection.getresponse()
-        config = json.loads(response.read(256 * 1024))
+        # Older installed managers only support the original shutdown handshake.
+        for endpoint in ('/api/manager/control', '/api/mcp/config'):
+            connection.request('GET', endpoint)
+            response = connection.getresponse()
+            raw = response.read(256 * 1024)
+            if response.status != 404:
+                break
+        config = json.loads(raw)
         token = config.get('token') if isinstance(config, dict) else None
         if response.status != 200 or not isinstance(token, str) or not token:
             raise ValueError('旧管理器未能验证本机退出请求。')

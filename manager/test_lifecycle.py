@@ -243,7 +243,7 @@ class LifecycleTests(unittest.TestCase):
             BaseHTTPRequestHandler=BaseHTTPRequestHandler,
             json=json,
             hmac=hmac,
-            MCP_TOKEN='local-test-token',
+            CONTROL_TOKEN='local-test-token',
             SHUTTING_DOWN=False,
             db=lambda: connection,
             kernels=Mock(),

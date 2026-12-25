@@ -299,7 +299,7 @@ r0browser mcp call browser_extract_text --port 19742 --arg session_id=SESSION_ID
 ```
 
 - `profile_list` 可单独运行。`browser_*` 工具依赖同一个常驻进程，窗口关闭或浏览器重启后需要重新连接。
-- 默认配置隐藏令牌。`--show-token`、`--format codex` 和 `--format claude` 会输出可直接访问本机服务的凭据，只能在可信终端查看。不要贴进公开 Issue。
+- 在个人中心复制账号的 API Key，给本机 CLI 和 AI 客户端设置相同的环境变量 `R0_API_KEY`。管理器未显式指定 Key 时匹配登录账号的默认 Key。旧的独立 MCP 令牌已停用，更新后请重新导出配置。`--format codex` 的输出用于 `~/.codex/config.toml`，`--format claude` 的输出合并到项目的 `.mcp.json`。导出文件只引用环境变量。续费保留原 Key，重置后需修改变量并重启客户端。
 - 想由操作系统分配空闲端口，可运行 `r0browser serve --port 0 --json`，在第二个终端用输出里的 `port` 替换示例端口。结束时在第一个终端按 Ctrl+C。
 
 ## 日常操作
