@@ -552,3 +552,94 @@ def language_for_country(code='', name=''):
             if fallback not in languages:
                 languages.append(fallback)
     return ','.join(languages)
+
+
+# Paired macOS display suffixes from voice-pool-macos.json. Native names and
+# unrelated parentheses (including the Windows and Google voices) stay intact.
+MACOS_VOICE_LABELS = {
+    'de-de': (' (德语（德国）)', ' (German (Germany))'),
+    'en-gb': (' (英语（英国）)', ' (English (United Kingdom))'),
+    'en-us': (' (英语（美国）)', ' (English (United States))'),
+    'es-es': (' (西班牙语（西班牙）)', ' (Spanish (Spain))'),
+    'es-mx': (' (西班牙语（墨西哥）)', ' (Spanish (Mexico))'),
+    'fi-fi': (' (芬兰语（芬兰）)', ' (Finnish (Finland))'),
+    'fr-ca': (' (法语（加拿大）)', ' (French (Canada))'),
+    'fr-fr': (' (法语（法国）)', ' (French (France))'),
+    'it-it': (' (意大利语（意大利）)', ' (Italian (Italy))'),
+    'ja-jp': (' (日语（日本）)', ' (Japanese (Japan))'),
+    'ko-kr': (' (韩语（韩国）)', ' (Korean (South Korea))'),
+    'pt-br': (' (葡萄牙语（巴西）)', ' (Portuguese (Brazil))'),
+    'zh-cn': (' (中文（中国大陆）)', ' (Chinese (China mainland))'),
+    'zh-tw': (' (中文（台湾）)', ' (Chinese (Taiwan))'),
+}
+
+
+def _english_voice_names(fingerprint, items):
+    platform = fingerprint.get('platform_fp')
+    if isinstance(platform, dict) and platform.get('platform') not in (None, '', 'MacIntel'):
+        return
+    seen = {}
+    result = []
+    for voice in items:
+        if not isinstance(voice, dict):
+            result.append(voice)
+            continue
+        lang = str(voice.get('lang') or '').strip().lower()
+        labels = MACOS_VOICE_LABELS.get(lang)
+        name = voice.get('name')
+        if not labels or not isinstance(name, str) or not name.endswith(labels):
+            result.append(voice)
+            continue
+        chinese, english = labels
+        if name.endswith(chinese):
+            name = name[: -len(chinese)] + english
+            voice['name'] = name
+        key = (name, lang)
+        if key in seen:
+            if voice.get('default') is True:
+                seen[key]['default'] = True
+            continue
+        seen[key] = voice
+        result.append(voice)
+    items[:] = result
+
+
+def align_voice_language(fingerprint, languages):
+    """Localize the launch copy and apply the existing default selection for explicit languages."""
+    voices = fingerprint.get('voices_fp')
+    if not isinstance(voices, dict):
+        return
+    items = voices.get('voices')
+    if not isinstance(items, list) or not items:
+        return
+    wanted = [value.strip().lower() for value in languages if value.strip()]
+    module = fingerprint.get('language_fp')
+    saved = module.get('languages') if isinstance(module, dict) else None
+    primary = (
+        wanted[0]
+        if wanted
+        else (str(saved[0]).strip().lower() if isinstance(saved, list) and saved else '')
+    )
+    if primary.split('-')[0] == 'en':
+        _english_voice_names(fingerprint, items)
+    # Without a launch override the snapshot keeps its own default.
+    if not wanted:
+        return
+    chosen = None
+    for voice in items:
+        if isinstance(voice, dict) and str(voice.get('lang') or '').strip().lower() == wanted[0]:
+            chosen = voice
+            break
+    if chosen is None:
+        for voice in items:
+            if not isinstance(voice, dict):
+                continue
+            lang = str(voice.get('lang') or '').strip().lower()
+            if lang and any(lang == value.split('-')[0] for value in wanted):
+                chosen = voice
+                break
+    if chosen is None:
+        return
+    for voice in items:
+        if isinstance(voice, dict):
+            voice['default'] = voice is chosen

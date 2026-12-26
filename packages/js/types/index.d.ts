@@ -340,7 +340,7 @@ export declare const FINGERPRINT_PLATFORMS: FingerprintPlatform[];
 export declare const SAMPLED_PLATFORMS: SampledPlatform[];
 export declare const WEBRTC_MODES: WebrtcMode[];
 
-/** Let the default voice speak the language of the browser. */
+/** Localize known Mac voice labels in English and align the default to the requested language. */
 export declare function alignVoiceLanguage(fingerprint: FingerprintConfig, languages: string[]): void;
 
 /** Return the template snapshot of a configuration, if it is one. */

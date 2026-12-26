@@ -83,6 +83,62 @@ public class FingerprintTests
     }
 
     [Fact]
+    public void EnglishLaunchesLocalizeOnlyTheMacLabelsOnACopy()
+    {
+        JsonObject raw = Modules();
+        raw["platform_fp"] = new JsonObject { ["platform"] = "MacIntel" };
+        raw["language_fp"] = JsonNode.Parse(@"{ ""languages"": [""zh-CN"", ""en""] }");
+        raw["voices_fp"]!["voices"] = JsonNode.Parse(@"[
+            {""name"": ""Flo (英语（美国）)"", ""lang"": ""en-US"", ""localService"": true},
+            {""name"": ""Flo (English (United States))"", ""lang"": ""en-US""},
+            {""name"": ""Eddy (日语（日本）)"", ""lang"": ""ja-JP""},
+            {""name"": ""婷婷"", ""lang"": ""zh-CN"", ""default"": true},
+            {""name"": ""Google 日本語"", ""lang"": ""ja-JP""},
+            ""Samantha""
+        ]");
+        string before = raw.ToJsonString();
+        JsonObject config = Fingerprint.BuildConfig(raw, new FingerprintSettings { Language = "EN-us,en,zh" });
+        JsonArray voices = config["voices_fp"]!["voices"]!.AsArray();
+        Assert.Equal(5, voices.Count);
+        Assert.Equal("Flo (English (United States))", Text(voices[0]!["name"]));
+        Assert.True(voices[0]!["default"]!.GetValue<bool>());
+        Assert.True(voices[0]!["localService"]!.GetValue<bool>());
+        Assert.Equal("Eddy (Japanese (Japan))", Text(voices[1]!["name"]));
+        Assert.Equal("ja-JP", Text(voices[1]!["lang"]));
+        Assert.Equal("婷婷", Text(voices[2]!["name"]));
+        Assert.False(voices[2]!["default"]!.GetValue<bool>());
+        Assert.Equal("Google 日本語", Text(voices[3]!["name"]));
+        Assert.Equal("Samantha", Text(voices[4]));
+        Assert.Equal(before, raw.ToJsonString());
+        Assert.Equal(raw["voices_fp"]!.ToJsonString(),
+            Fingerprint.BuildConfig(raw, new FingerprintSettings())["voices_fp"]!.ToJsonString());
+        raw["platform_fp"]!["platform"] = "Win32";
+        Fingerprint.AlignVoiceLanguage(raw, new List<string> { "en" });
+        Assert.Equal(6, raw["voices_fp"]!["voices"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void SavedEnglishLocaleKeepsTheDefaultWhenTheSecondAliasWasSelected()
+    {
+        JsonObject raw = Modules();
+        raw["language_fp"] = JsonNode.Parse(@"{ ""languages"": [""en-GB""] }");
+        raw["voices_fp"]!["voices"] = JsonNode.Parse(@"[
+            {""name"": ""Fred"", ""lang"": ""en-GB"", ""default"": false},
+            {""name"": ""Flo (English (United States))"", ""lang"": ""en-US""},
+            {""name"": ""Flo (英语（美国）)"", ""lang"": ""en-US"", ""default"": true}
+        ]");
+        JsonObject config = Fingerprint.BuildConfig(raw, new FingerprintSettings());
+        JsonArray voices = config["voices_fp"]!["voices"]!.AsArray();
+        Assert.Equal(2, voices.Count);
+        Assert.True(voices[1]!["default"]!.GetValue<bool>());
+        Assert.Equal("Flo (English (United States))", Text(voices[1]!["name"]));
+        Assert.Equal(config["voices_fp"]!.ToJsonString(),
+            Fingerprint.BuildConfig(config, new FingerprintSettings())["voices_fp"]!.ToJsonString());
+        Assert.Equal(raw["voices_fp"]!.ToJsonString(),
+            Fingerprint.BuildConfig(raw, new FingerprintSettings { Language = "fr-FR,en" })["voices_fp"]!.ToJsonString());
+    }
+
+    [Fact]
     public void ALanguageWithoutARegionMatchesNoVoiceThatCarriesOne()
     {
         // The desktop client compares the whole language of a voice with the

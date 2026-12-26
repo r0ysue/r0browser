@@ -222,7 +222,43 @@ public static class Fingerprint
         return modules;
     }
 
-    /// <summary>Let the default voice speak the language of the browser.</summary>
+    private static readonly Dictionary<string, string[]> MacosVoiceLabels = LoadMacosVoiceLabels();
+
+    private static Dictionary<string, string[]> LoadMacosVoiceLabels()
+    {
+        using Stream resource = typeof(Fingerprint).Assembly.GetManifestResourceStream("macos-voice-labels.json")!;
+        return JsonSerializer.Deserialize<Dictionary<string, string[]>>(resource)!;
+    }
+
+    private static void EnglishVoiceNames(JsonObject fingerprint, JsonArray items)
+    {
+        if (fingerprint["platform_fp"] is JsonObject platform &&
+            ToText(platform["platform"]) is not ("" or "MacIntel")) return;
+        var seen = new Dictionary<(string, string), JsonObject>();
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i] is not JsonObject voice) continue;
+            string lang = ToText(voice["lang"]).Trim().ToLowerInvariant();
+            if (!MacosVoiceLabels.TryGetValue(lang, out var labels)) continue;
+            string name = ToText(voice["name"]);
+            if (name.EndsWith(labels[0], StringComparison.Ordinal))
+            {
+                name = name[..^labels[0].Length] + labels[1];
+                voice["name"] = name;
+            }
+            else if (!name.EndsWith(labels[1], StringComparison.Ordinal)) continue;
+
+            if (seen.TryGetValue((name, lang), out var first))
+            {
+                if (voice["default"] is JsonValue value && value.TryGetValue<bool>(out bool flag) && flag)
+                    first["default"] = true;
+                items.RemoveAt(i--);
+            }
+            else seen[(name, lang)] = voice;
+        }
+    }
+
+    /// <summary>Localize the launch copy and apply the existing default selection for explicit languages.</summary>
     public static void AlignVoiceLanguage(JsonObject fingerprint, List<string> languages)
     {
         if (fingerprint["voices_fp"] is not JsonObject voices) return;
@@ -234,6 +270,12 @@ public static class Fingerprint
             string text = value.Trim().ToLowerInvariant();
             if (text.Length > 0) wanted.Add(text);
         }
+        string primary = wanted.Count > 0 ? wanted[0] : string.Empty;
+        if (wanted.Count == 0 && fingerprint["language_fp"] is JsonObject module &&
+            module["languages"] is JsonArray saved && saved.Count > 0)
+            primary = ToText(saved[0]).Trim().ToLowerInvariant();
+        if (primary == "en" || primary.StartsWith("en-", StringComparison.Ordinal))
+            EnglishVoiceNames(fingerprint, items);
         if (wanted.Count == 0) return;
 
         JsonObject? chosen = null;
@@ -338,8 +380,8 @@ public static class Fingerprint
             module["languages"] = array;
             module["accept_language"] = string.Join(",", languages);
             fingerprint["language_fp"] = module;
-            AlignVoiceLanguage(fingerprint, languages);
         }
+        AlignVoiceLanguage(fingerprint, languages);
 
         if (settings.Geo is JsonObject geo &&
             geo["latitude"] is JsonNode latitude &&

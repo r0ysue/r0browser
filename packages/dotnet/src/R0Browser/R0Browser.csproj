@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="../../../js/src/windows-runtime.json" LogicalName="windows-runtime.json" />
+    <EmbeddedResource Include="../../../js/src/macos-voice-labels.json" LogicalName="macos-voice-labels.json" />
     <None Include="../../../../THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="" />
     <PackageReference Include="Microsoft.Playwright" Version="1.65.2" />
   </ItemGroup>

@@ -347,6 +347,43 @@ class LanguageChoiceTest(ManagerTestCase):
 class VoiceOfTheBrowserTest(ManagerTestCase):
     """The voice that is the default one speaks the language of the browser."""
 
+    def test_legacy_snapshot_is_localized_only_in_the_english_launch_file(self):
+        raw = {key: {'enabled': True} for key in server.FINGERPRINT_CORE_MODULES}
+        raw['language_fp'] = {'languages': ['zh-CN', 'en-US']}
+        raw['platform_fp'] = {'platform': 'MacIntel'}
+        raw['voices_fp'] = {
+            'voices': [
+                {'name': '婷婷', 'lang': 'zh-CN', 'default': True},
+                {'name': 'Flo (英语（美国）)', 'lang': 'en-US', 'localService': True},
+                {'name': 'Flo (English (United States))', 'lang': 'en-US'},
+                {'name': 'Eddy (日语（日本）)', 'lang': 'ja-JP'},
+                {'name': 'Google 日本語', 'lang': 'ja-JP'},
+            ],
+        }
+        before = json.dumps(raw, ensure_ascii=False)
+        config = {'language': 'en-US,en,zh-CN', 'fingerprint_config': raw}
+        path = server.write_fingerprint_config('c' * 32, config)
+        voices = json.loads(path.read_text(encoding='utf-8'))['voices_fp']['voices']
+        self.assertEqual(
+            [v['name'] for v in voices],
+            [
+                '婷婷',
+                'Flo (English (United States))',
+                'Eddy (Japanese (Japan))',
+                'Google 日本語',
+            ],
+        )
+        self.assertEqual([v['default'] for v in voices], [False, True, False, False])
+        self.assertTrue(voices[1]['localService'])
+        self.assertEqual(voices[2]['lang'], 'ja-JP')
+        self.assertEqual(json.dumps(raw, ensure_ascii=False), before)
+        config['language'] = 'zh-CN,en-US'
+        server.write_fingerprint_config('c' * 32, config)
+        restored = json.loads(path.read_text(encoding='utf-8'))['voices_fp']['voices']
+        self.assertEqual(
+            [v['name'] for v in restored], [v['name'] for v in raw['voices_fp']['voices']]
+        )
+
     def test_the_default_voice_follows_the_language(self):
         fingerprint = {
             'voices_fp': {

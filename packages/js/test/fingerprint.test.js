@@ -74,6 +74,55 @@ test('the default voice speaks the language of the browser', () => {
   assert.equal(fingerprint.voices_fp.voices[1].default, true);
 });
 
+test('English launches normalize only paired Mac labels on a copy of the snapshot', () => {
+  const raw = {
+    language_fp: { languages: ['zh-CN', 'en-US'] },
+    platform_fp: { platform: 'MacIntel' },
+    voices_fp: {
+      voices: [
+        { name: 'Flo (英语（美国）)', lang: 'en-US', localService: true },
+        { name: 'Flo (English (United States))', lang: 'en-US' },
+        { name: 'Eddy (日语（日本）)', lang: 'ja-JP' },
+        { name: '婷婷', lang: 'zh-CN', default: true },
+        { name: 'Google 日本語', lang: 'ja-JP' },
+        'Samantha',
+      ],
+    },
+  };
+  const config = buildFingerprintConfig(raw, { language: 'EN-us,en,zh-CN' });
+  assert.deepEqual(config.voices_fp.voices, [
+    { name: 'Flo (English (United States))', lang: 'en-US', localService: true, default: true },
+    { name: 'Eddy (Japanese (Japan))', lang: 'ja-JP', default: false },
+    { name: '婷婷', lang: 'zh-CN', default: false },
+    { name: 'Google 日本語', lang: 'ja-JP', default: false },
+    'Samantha',
+  ]);
+  assert.deepEqual(buildFingerprintConfig(config), config);
+  assert.equal(raw.voices_fp.voices.length, 6);
+  assert.equal(raw.voices_fp.voices[0].name, 'Flo (英语（美国）)');
+  assert.deepEqual(buildFingerprintConfig(raw).voices_fp, raw.voices_fp);
+  raw.platform_fp.platform = 'Win32';
+  assert.deepEqual(buildFingerprintConfig(raw, { language: 'en' }).voices_fp, raw.voices_fp);
+});
+
+test('a saved English locale keeps the default when the second alias was selected', () => {
+  const raw = {
+    language_fp: { languages: ['en-GB'] },
+    voices_fp: {
+      voices: [
+        { name: 'Fred', lang: 'en-GB', default: false },
+        { name: 'Flo (English (United States))', lang: 'en-US' },
+        { name: 'Flo (英语（美国）)', lang: 'en-US', default: true },
+      ],
+    },
+  };
+  assert.deepEqual(buildFingerprintConfig(raw).voices_fp.voices, [
+    { name: 'Fred', lang: 'en-GB', default: false },
+    { name: 'Flo (English (United States))', lang: 'en-US', default: true },
+  ]);
+  assert.deepEqual(buildFingerprintConfig(raw, { language: 'fr-FR,en' }).voices_fp, raw.voices_fp);
+});
+
 test('a language without a region matches no voice that carries one', () => {
   // The desktop client compares the whole language of a voice with the wanted
   // language, so `de` finds no voice named `de-DE`. The port keeps that.

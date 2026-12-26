@@ -58,7 +58,7 @@ from proxy_geo import locate as locate_proxy_exit
 from proxy_geo import locate_direct
 from proxy_chain import ProxyChain, ProxyChainError
 import proxy_config
-from locale_map import country_code as country_code_of, language_for_country
+from locale_map import align_voice_language, country_code as country_code_of, language_for_country
 import platform_fonts
 import env_check
 from platform_compat import (
@@ -1764,48 +1764,6 @@ def fingerprint_config_path(pid):
     return DATA / 'profiles' / pid / 'fingerprint_config.json'
 
 
-def align_voice_language(fingerprint, languages):
-    """Let the default voice of the browser speak the language of the browser.
-
-    The list of voices comes from the device the fingerprint was sampled
-    from, so the voice that is marked as the default one is the voice of
-    that device. A browser that answers in Japanese but speaks with a
-    Chinese voice gives itself away, so the default follows the language of
-    the environment. A language that is not in the list leaves the voices
-    alone, because a voice that is made up does not exist on a real device.
-    """
-    voices = fingerprint.get('voices_fp')
-    if not isinstance(voices, dict):
-        return
-    items = voices.get('voices')
-    if not isinstance(items, list) or not items:
-        return
-    wanted = [value.strip().lower() for value in languages if value.strip()]
-    if not wanted:
-        return
-    chosen = None
-    for voice in items:
-        if not isinstance(voice, dict):
-            continue
-        lang = str(voice.get('lang') or '').strip().lower()
-        if lang == wanted[0]:
-            chosen = voice
-            break
-    if chosen is None:
-        for voice in items:
-            if not isinstance(voice, dict):
-                continue
-            lang = str(voice.get('lang') or '').strip().lower()
-            if lang and any(lang == value.split('-')[0] for value in wanted):
-                chosen = voice
-                break
-    if chosen is None:
-        return
-    for voice in items:
-        if isinstance(voice, dict):
-            voice['default'] = voice is chosen
-
-
 def write_fingerprint_config(pid, config):
     fingerprint = copy.deepcopy(normalize_fingerprint_config(config.get('fingerprint_config')))
     if fingerprint_policy(fingerprint):
@@ -1843,9 +1801,7 @@ def write_fingerprint_config(pid, config):
             'languages': languages,
             'accept_language': ','.join(languages),
         }
-        # The voice that is the default one has to speak the language of the
-        # browser, otherwise the browser contradicts itself.
-        align_voice_language(fingerprint, languages)
+    align_voice_language(fingerprint, languages)
     place = config.get('geo')
     if isinstance(place, dict) and place.get('latitude') is not None:
         # The kernel reads the position of the browser from this module.

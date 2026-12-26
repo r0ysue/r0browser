@@ -1,0 +1,16 @@
+{
+  "de-de": [" (德语（德国）)", " (German (Germany))"],
+  "en-gb": [" (英语（英国）)", " (English (United Kingdom))"],
+  "en-us": [" (英语（美国）)", " (English (United States))"],
+  "es-es": [" (西班牙语（西班牙）)", " (Spanish (Spain))"],
+  "es-mx": [" (西班牙语（墨西哥）)", " (Spanish (Mexico))"],
+  "fi-fi": [" (芬兰语（芬兰）)", " (Finnish (Finland))"],
+  "fr-ca": [" (法语（加拿大）)", " (French (Canada))"],
+  "fr-fr": [" (法语（法国）)", " (French (France))"],
+  "it-it": [" (意大利语（意大利）)", " (Italian (Italy))"],
+  "ja-jp": [" (日语（日本）)", " (Japanese (Japan))"],
+  "ko-kr": [" (韩语（韩国）)", " (Korean (South Korea))"],
+  "pt-br": [" (葡萄牙语（巴西）)", " (Portuguese (Brazil))"],
+  "zh-cn": [" (中文（中国大陆）)", " (Chinese (China mainland))"],
+  "zh-tw": [" (中文（台湾）)", " (Chinese (Taiwan))"]
+}

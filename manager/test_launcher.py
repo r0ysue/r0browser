@@ -73,6 +73,50 @@ class PolicyTests(unittest.TestCase):
 class VoiceTests(unittest.TestCase):
     """The default voice has to speak the language of the browser."""
 
+    def test_saved_english_locale_merges_aliases_without_reselecting_the_default(self):
+        raw = {
+            'language_fp': {'languages': ['EN-gb', 'zh-CN']},
+            'voices_fp': {
+                'voices': [
+                    {'name': 'Fred', 'lang': 'en-GB', 'default': False},
+                    {'name': 'Flo (English (United States))', 'lang': 'en-US'},
+                    {'name': 'Flo (英语（美国）)', 'lang': 'en-US', 'default': True},
+                    {'name': 'Eddy (中文（中国大陆）)', 'lang': 'zh-CN', 'localService': False},
+                    {'name': 'Google 普通话（中国大陆）', 'lang': 'zh-CN'},
+                    'Samantha',
+                ]
+            },
+        }
+        output = launcher.build_fingerprint_config(raw)
+        self.assertEqual(
+            output['voices_fp']['voices'],
+            [
+                {'name': 'Fred', 'lang': 'en-GB', 'default': False},
+                {'name': 'Flo (English (United States))', 'lang': 'en-US', 'default': True},
+                {'name': 'Eddy (Chinese (China mainland))', 'lang': 'zh-CN', 'localService': False},
+                {'name': 'Google 普通话（中国大陆）', 'lang': 'zh-CN'},
+                'Samantha',
+            ],
+        )
+        self.assertEqual(output, launcher.build_fingerprint_config(output))
+        self.assertEqual(len(raw['voices_fp']['voices']), 6)
+        for language in ('zh-CN,en-US', 'fr-FR,en', 'eng'):
+            unchanged = launcher.build_fingerprint_config(raw, language=language)
+            self.assertEqual(unchanged['voices_fp']['voices'][2]['name'], 'Flo (英语（美国）)')
+        raw['platform_fp'] = {'platform': 'Win32'}
+        self.assertEqual(launcher.build_fingerprint_config(raw)['voices_fp'], raw['voices_fp'])
+
+    def test_voice_suffixes_match_the_javascript_and_dotnet_catalog(self):
+        from locale_map import MACOS_VOICE_LABELS
+
+        path = Path(__file__).resolve().parents[1] / 'packages/js/src/macos-voice-labels.json'
+        labels = json.loads(path.read_text(encoding='utf-8'))
+        self.assertEqual({k: list(v) for k, v in MACOS_VOICE_LABELS.items()}, labels)
+        for lang, (chinese, english) in labels.items():
+            raw = {'voices_fp': {'voices': [{'lang': lang, 'name': 'Flo' + chinese}]}}
+            output = launcher.build_fingerprint_config(raw, language='en-AU')
+            self.assertEqual(output['voices_fp']['voices'][0]['name'], 'Flo' + english)
+
     def _fingerprint(self):
         return {
             'voices_fp': {

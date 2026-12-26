@@ -80,13 +80,49 @@ export function fingerprintModulesFromPolicy(policy) {
   return modules;
 }
 
-/** Let the default voice speak the language of the browser. */
+// The .NET SDK embeds the same catalog of paired display suffixes.
+const macosVoiceLabels = new Map(
+  Object.entries(
+    JSON.parse(fs.readFileSync(new URL('./macos-voice-labels.json', import.meta.url), 'utf8'))
+  )
+);
+
+function englishVoiceNames(fingerprint, items) {
+  const platform = fingerprint.platform_fp?.platform;
+  if (platform && platform !== 'MacIntel') return;
+  const seen = new Map();
+  const result = [];
+  for (const voice of items) {
+    const lang = String(voice?.lang || '').trim().toLowerCase();
+    const labels = macosVoiceLabels.get(lang);
+    const name = voice?.name;
+    if (!labels || typeof name !== 'string' || !labels.some((label) => name.endsWith(label))) {
+      result.push(voice);
+      continue;
+    }
+    const [chinese, english] = labels;
+    if (name.endsWith(chinese)) voice.name = name.slice(0, -chinese.length) + english;
+    const key = lang + '\0' + voice.name;
+    if (seen.has(key)) {
+      if (voice.default === true) seen.get(key).default = true;
+      continue;
+    }
+    seen.set(key, voice);
+    result.push(voice);
+  }
+  if (result.length !== items.length) items.splice(0, items.length, ...result);
+}
+
+/** Localize the launch copy and apply the existing default selection for explicit languages. */
 export function alignVoiceLanguage(fingerprint, languages) {
   const voices = fingerprint.voices_fp;
   if (!isPlainObject(voices)) return;
   const items = voices.voices;
   if (!Array.isArray(items) || !items.length) return;
   const wanted = languages.map((value) => String(value).trim().toLowerCase()).filter(Boolean);
+  const saved = fingerprint.language_fp?.languages;
+  const primary = wanted[0] || (Array.isArray(saved) ? saved[0] : '');
+  if (/^en(?:-|$)/i.test(String(primary).trim())) englishVoiceNames(fingerprint, items);
   if (!wanted.length) return;
   let chosen = null;
   for (const voice of items) {
@@ -156,8 +192,8 @@ export function buildFingerprintConfig(
       languages,
       accept_language: languages.join(','),
     };
-    alignVoiceLanguage(fingerprint, languages);
   }
+  alignVoiceLanguage(fingerprint, languages);
 
   if (isPlainObject(geo) && geo.latitude !== null && geo.latitude !== undefined) {
     fingerprint.geolocation_fp = {

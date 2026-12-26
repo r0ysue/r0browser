@@ -540,34 +540,13 @@ def fingerprint_modules_from_policy(policy):
 
 
 def align_voice_language(fingerprint, languages):
-    """Let the default voice speak the language of the browser."""
-    voices = fingerprint.get('voices_fp')
-    if not isinstance(voices, dict):
+    """Use the same voice handling as the desktop client and CLI."""
+    if not isinstance(fingerprint.get('voices_fp'), dict):
         return
-    items = voices.get('voices')
-    if not isinstance(items, list) or not items:
-        return
-    wanted = [value.strip().lower() for value in languages if value.strip()]
-    if not wanted:
-        return
-    chosen = None
-    for voice in items:
-        if isinstance(voice, dict) and str(voice.get('lang') or '').strip().lower() == wanted[0]:
-            chosen = voice
-            break
-    if chosen is None:
-        for voice in items:
-            if not isinstance(voice, dict):
-                continue
-            lang = str(voice.get('lang') or '').strip().lower()
-            if lang and any(lang == value.split('-')[0] for value in wanted):
-                chosen = voice
-                break
-    if chosen is None:
-        return
-    for voice in items:
-        if isinstance(voice, dict):
-            voice['default'] = voice is chosen
+    core.load_manager()
+    from locale_map import align_voice_language as align
+
+    align(fingerprint, languages)
 
 
 def build_fingerprint_config(
@@ -618,7 +597,7 @@ def build_fingerprint_config(
             'languages': languages,
             'accept_language': ','.join(languages),
         }
-        align_voice_language(fingerprint, languages)
+    align_voice_language(fingerprint, languages)
 
     if isinstance(geo, dict) and geo.get('latitude') is not None:
         fingerprint['geolocation_fp'] = {
