@@ -1,3 +1,4 @@
+import { InternationalRegion } from "./region";
 import CloudModeSwitcher from "./CloudModeSwitcher";
 import NetworkCheck from "./NetworkCheck";
 import { t as tr, useLanguage, LanguageSwitcher } from "./i18n";
@@ -302,9 +303,9 @@ export default function LoginGate({
       </div>
     );
     return (
-      <>
+      <InternationalRegion.Provider value={session?.mode === "global"}>
         {children(user, onSessionChange, notice, Boolean(welcomeUser && welcomeUser === user.id))}
-      </>
+      </InternationalRegion.Provider>
     );
   }
 

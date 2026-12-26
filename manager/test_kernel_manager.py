@@ -243,6 +243,19 @@ class KernelManagerTests(unittest.TestCase):
         self.assertTrue(is_trusted_download_response_url(api_url, FakeCloud.origin, ASSET_ID))
         self.assertTrue(is_trusted_download_response_url(cdn_url, FakeCloud.origin, ASSET_ID))
 
+    def test_download_hosts_must_match_the_selected_service(self):
+        domestic = 'https://api.r0browser.com'
+        international = 'https://api-global.r0browser.com'
+        path = f'/software/assets/{ASSET_ID}?e=123&token=redacted'
+        cn_url = 'https://download.r0browser.com' + path
+        global_url = 'https://download-global.r0browser.com' + path
+        self.assertTrue(is_trusted_download_response_url(global_url, international, ASSET_ID))
+        self.assertFalse(is_trusted_download_response_url(cn_url, international, ASSET_ID))
+        self.assertFalse(is_trusted_download_response_url(global_url, domestic, ASSET_ID))
+        self.assertFalse(is_trusted_download_response_url(
+            global_url.replace('.com/', '.com.example/'), international, ASSET_ID
+        ))
+
     def test_download_url_validation_rejects_untrusted_redirects(self):
         wrong_asset = '11111111-1111-1111-1111-111111111111'
         candidates = (

@@ -45,7 +45,9 @@ internal static class CliRuntime
     private static Uri ArchiveUrl(string file)
     {
         string? url = Environment.GetEnvironmentVariable("R0_CLI_BASE_URL");
-        if (string.IsNullOrEmpty(url)) url = "https://www.r0browser.com/cli-packages/";
+        if (string.IsNullOrEmpty(url)) url = CloudAccount.GlobalRegion()
+            ? "https://global.r0browser.com/cli-packages/"
+            : "https://www.r0browser.com/cli-packages/";
         if (!Uri.TryCreate(url.TrimEnd('/') + "/", UriKind.Absolute, out Uri? origin) ||
             !(origin.Scheme == Uri.UriSchemeHttps ||
               (origin.Scheme == Uri.UriSchemeHttp && origin.IsLoopback)) ||

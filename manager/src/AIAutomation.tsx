@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useRef } from "react";
 import { ArrowUpRight, Clipboard, Download, RefreshCw, Terminal } from "lucide-react";
 import { t } from "./i18n";
+import { useWebsite } from "./region";
 import AgentQuickstart from "./AgentQuickstart";
 import "./ai-automation.css";
 
@@ -54,6 +55,7 @@ export default function AIAutomation({
 }: {
   onNotify: (message: string, bad?: boolean) => void;
 }) {
+  const website = useWebsite();
   const [status, setStatus] = useState<Status>();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState("");
@@ -204,7 +206,7 @@ export default function AIAutomation({
           {install && (
             <a
               className="primary"
-              href="https://www.r0browser.com/download#cli-install"
+              href={website + "/download#cli-install"}
               target="_blank"
               rel="noreferrer"
             >
@@ -214,7 +216,7 @@ export default function AIAutomation({
         </footer>
         <a
           className="agent-docs"
-          href="https://www.r0browser.com/docs/cli"
+          href={website + "/docs/cli"}
           target="_blank"
           rel="noreferrer"
         >

@@ -8,14 +8,44 @@ import shlex
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import agent_runtime
-from cloud import CloudAccount
+from cloud import CloudAccount, CloudUnreachable
 from r0browser import cli, cli_agent
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_browser_call_preserves_leading_dashes(self):
+        token = '--' + 'Z' * 30
+        server = Mock(API_KEY='test-key')
+        server.cloud.required = False
+        server.agent_runtime.call.return_value = {'tabs': ['A']}
+        with (
+            patch.object(cli.core, 'prepare', return_value=server),
+            patch.object(cli, 'choose'),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            self.assertEqual(cli.main(['browser', 'tabs', '--session', token, '--json']), 0)
+        server.agent_runtime.call.assert_called_once_with(server, 'browser_tabs', {'session_id': token})
+        self.assertEqual(json.loads(out.getvalue()), {'tabs': ['A']})
+
+    def test_session_tokens_are_values_even_with_leading_dashes(self):
+        parser = cli.build_parser()
+        for prefix in ('A', '-', '--'):
+            token = prefix.ljust(32, '_')
+            for option in (['--session', token], ['--session=' + token]):
+                with self.subTest(option=option):
+                    args = parser.parse_args(['browser', 'navigate', *option, '--url', 'about:blank'])
+                    self.assertEqual(args.session_id, token)
+                    self.assertEqual(args.url, 'about:blank')
+
+    def test_missing_session_does_not_consume_options(self):
+        parser = cli.build_parser()
+        for rest in ([], ['--url', 'about:blank'], ['--help']):
+            with self.subTest(rest=rest), self.assertRaisesRegex(cli.UsageError, '--session'):
+                parser.parse_args(['browser', 'navigate', '--session', *rest])
+
     def test_every_advertised_command_example_parses(self):
         parser = cli.build_parser()
         operations = cli_agent.tools()
@@ -74,6 +104,44 @@ class KeyTests(unittest.TestCase):
                 'access_token': 'private-grant',
             }
         )
+
+    def test_trial_launch_checks_live_leases_even_with_no_profiles(self):
+        launch = {'allowed': True, 'entitlement': {'registration_trial': True}}
+        self.cloud.authenticated = Mock(side_effect=[
+            launch, {'used_instances': 0, 'active_connections': 3, 'total_instances': 3},
+        ])
+        with self.assertRaisesRegex(ValueError, 'CONNECTION_LIMIT_REACHED') as caught:
+            self.cloud.check_launch()
+        self.assertEqual(cli._error_code(caught.exception), 'CONNECTION_LIMIT_REACHED')
+        self.cloud.authenticated.assert_called_with('me/entitlement')
+
+    def test_full_launch_snapshot_needs_no_second_request(self):
+        launch = {'allowed': True, 'entitlement': {'total_instances': 4, 'active_connections': 4}}
+        self.cloud.authenticated = Mock(return_value=launch)
+        with self.assertRaisesRegex(ValueError, 'CONNECTION_LIMIT_REACHED'):
+            self.cloud.check_launch()
+        self.cloud.authenticated.assert_called_once_with('client/launch-check', {})
+        self.assertIn('CONNECTION_LIMIT_REACHED', cli_agent.describe('profile.open')['errors'])
+
+    def test_optional_count_outage_does_not_override_launch_authorization(self):
+        launch = {'allowed': True, 'entitlement': {'registration_trial': True}}
+        self.cloud.authenticated = Mock(side_effect=[launch, CloudUnreachable('timeout')])
+        self.assertEqual(self.cloud.check_launch(), launch)
+        self.cloud.authenticated = Mock(side_effect=[launch, ValueError('denied')])
+        with self.assertRaisesRegex(ValueError, 'denied'):
+            self.cloud.check_launch()
+
+    def test_launch_uses_total_capacity_and_only_known_counts(self):
+        for entitlement in (
+            {'instance_limit': 3, 'total_instances': 4, 'active_connections': 3},
+            {'total_instances': 3, 'used_instances': 3, 'active_connections': 0},
+            {'total_instances': 3, 'used_instances': 3},
+        ):
+            with self.subTest(entitlement=entitlement):
+                launch = {'allowed': True, 'entitlement': entitlement}
+                self.cloud.authenticated = Mock(return_value=launch)
+                self.assertEqual(self.cloud.check_launch(), launch)
+                self.cloud.authenticated.assert_called_once_with('client/launch-check', {})
 
     def test_only_nonsecret_binding_persists(self):
         self.cloud.cli_authorize(inspect=True)

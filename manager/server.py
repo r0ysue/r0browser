@@ -5674,6 +5674,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/api/cloud/network-check':
                 if body:
                     raise ValueError('请求格式错误')
+                if cloud.mode == 'global':
+                    return self.reply(network_report(DATA / 'logs', international=True))
                 if cloud.mode != 'online':
                     raise ValueError('本地模式无需检测云端网络。')
                 return self.reply(network_report(DATA / 'logs'))

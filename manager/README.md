@@ -24,6 +24,8 @@ bash start-manager.sh --no-open
 
 ## 数据和外部服务
 
+- 发布版可在登录页切换中国大陆和 International。默认使用国内入口，国际入口为 `https://api-global.r0browser.com`。请先关闭运行中的环境，再切换服务并重新确认登录。国际站暂不提供费用中心。
+- CLI 可用 `r0browser account mode set global` 选择国际服务，用 `r0browser account mode set online` 返回国内。自动化脚本可在进程启动前设置 `R0_REGION=global` 或 `R0_REGION=cn`，设置后会覆盖已保存的选择。
 - 上线模式下可在登录页点击「网络检测」，无需登录。检测按管理器的网络设置依次检查域名解析、TCP、代理隧道、TLS 证书、HTTP 响应和云端就绪状态，并对照服务端时间。使用代理时由代理解析目标域名，检测不发送代理凭据，可能收到 407。检测只访问公开的 `/api/v1/public/ready`，不验证账号或登录权限。
 - 点击「复制报告」可分享文本。最近一次报告保存在数据目录的 `logs/network-check.txt`，不会自动上传。报告包含各步骤的结果和耗时、证书通用名、颁发者、时间、序列号及指纹。若 24 小时内最近一次登录失败，还会单独显示失败时间、请求路径和错误码，以便和本次检测对照。
 - 启动脚本默认将开发数据放在仓库的 `.runtime/manager/`，将浏览器内核放在 `.runtime/kernels/`，保留用户明确设置的 `CLEARCOTE_MANAGER_DATA` 和 `R0_BROWSER_KERNELS_DIR`。相同数据目录一次只运行一个管理服务。

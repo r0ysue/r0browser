@@ -1,6 +1,6 @@
 {
   "name": "r0browser",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Local R0Browser profiles for Playwright, Puppeteer and MCP",
   "type": "module",
   "engines": {

@@ -1,3 +1,4 @@
+import { useInternational } from "./region";
 import { t as tr, useLanguage, dateLocale, LanguageSwitcher, initializeLanguage } from "./i18n";
 import Expansions from "./Expansions";
 import {
@@ -35,6 +36,7 @@ async function cloud(path: string, body?: unknown) {
 }
 export default function CloudAccount({ onSessionChange }: { onSessionChange: () => void }) {
   useLanguage();
+  const international = useInternational();
   const [state, setState] = useState<CloudState | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -74,7 +76,7 @@ export default function CloudAccount({ onSessionChange }: { onSessionChange: () 
   }
   return (
     <div className="cloud-account">
-      {state?.user && !state.user.entitlement.registration_trial && <Expansions />}
+      {!international && state?.user && !state.user.entitlement.registration_trial && <Expansions />}
       <section className="cloud-card">
         <h2>{tr("个人中心")}</h2>
         <p>{tr("登录后自动登记当前设备，启动环境时检查套餐授权。")}</p>

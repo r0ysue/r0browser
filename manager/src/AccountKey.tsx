@@ -72,7 +72,7 @@ export default function AccountKey({
   userId: string;
   welcome: boolean;
   agent: boolean;
-  onBilling: () => void;
+  onBilling?: () => void;
 }) {
   const [info, setInfo] = useState<AccountKeyInfo>();
   const [secret, setSecret] = useState("");
@@ -265,7 +265,7 @@ export default function AccountKey({
                 : t("未开通套餐")}
             </strong>
             {plan.plan_name && <span>{t(plan.plan_name)}</span>}
-            {!active && (
+            {!active && onBilling && (
               <button className="secondary" onClick={onBilling}>
                 {t("开通或续费套餐")}
               </button>

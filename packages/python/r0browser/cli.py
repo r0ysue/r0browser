@@ -15,6 +15,7 @@ import getpass
 import io
 import json
 import os
+import re
 import sys
 import time
 import unicodedata
@@ -1954,6 +1955,15 @@ class _Parser(argparse.ArgumentParser):
         kwargs.setdefault('allow_abbrev', False)
         super().__init__(*args, **kwargs)
 
+    def parse_args(self, args=None, namespace=None):
+        # A URL-safe session ID can start with '-' or '--'. Bind only tokens
+        # matching the session schema, so missing values still produce errors.
+        argv = list(sys.argv[1:] if args is None else args)
+        for i in range(len(argv) - 2, -1, -1):
+            if argv[i] == '--session' and re.fullmatch(r'-[A-Za-z0-9_-]{23,127}', argv[i + 1]):
+                argv[i:i + 2] = ['--session=' + argv[i + 1]]
+        return super().parse_args(argv, namespace)
+
     def error(self, message):
         raise UsageError(message)
 
@@ -2145,7 +2155,7 @@ def build_parser():
         'mode', help=tr('查看或切换服务模式', 'View or change service mode')
     )
     mode.add_argument('mode_action', nargs='?', default='get', choices=['get', 'set'])
-    mode.add_argument('mode', nargs='?', default='', choices=['', 'online', 'local'])
+    mode.add_argument('mode', nargs='?', default='', choices=['', 'online', 'global', 'local'])
     mode.set_defaults(run=cmd_account_mode)
 
     # 浏览器环境

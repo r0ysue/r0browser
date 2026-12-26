@@ -8,6 +8,6 @@
     <RestorePackagesPath>$(MSBuildThisFileDirectory)../../.runtime/example-packages</RestorePackagesPath>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="R0Browser" Version="[0.3.2]" />
+    <PackageReference Include="R0Browser" Version="[0.3.3]" />
   </ItemGroup>
 </Project>

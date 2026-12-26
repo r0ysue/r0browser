@@ -1,3 +1,4 @@
+import { useWebsite } from "./region";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, BookOpen, Check, Clipboard, Rocket, X } from "lucide-react";
 import { dateLocale, t } from "./i18n";
@@ -44,6 +45,7 @@ function GuideDialog({
   prompt: string;
   close: () => void;
 }) {
+  const website = useWebsite();
   const [platform, setPlatform] = useState(initial);
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -74,7 +76,7 @@ function GuideDialog({
           installation={
             <a
               className="agent-docs"
-              href="https://www.r0browser.com/download#cli-install"
+              href={website + "/download#cli-install"}
               target="_blank"
               rel="noreferrer"
             >
@@ -88,6 +90,7 @@ function GuideDialog({
 }
 
 export default function AgentQuickstart({ copy, prompt }: Props & { prompt: string }) {
+  const website = useWebsite();
   const [reading, setReading] = useState(false);
   const [shell, setShell] = useState<keyof typeof commands>(
     navigator.platform.startsWith("Win") ? "Desktop" : "Bash",
@@ -134,9 +137,9 @@ export default function AgentQuickstart({ copy, prompt }: Props & { prompt: stri
       <ol className="agent-steps">
         <li>
           <div className="agent-step-title">
-            <h3>{t("安装 CLI")}</h3>
+            <h3>{shell === "Bash" ? t("安装 CLI") : t("确认 CLI 可用")}</h3>
             <a
-              href="https://www.r0browser.com/download#cli-install"
+              href={website + "/download#cli-install"}
               target="_blank"
               rel="noreferrer"
             >
@@ -146,7 +149,9 @@ export default function AgentQuickstart({ copy, prompt }: Props & { prompt: stri
           <p>
             {shell === "Bash"
               ? t("在运行 Agent 的电脑上按下载页说明安装 Linux 版 CLI，然后重新打开 Bash。")
-              : t("在运行 Agent 的电脑上安装 Windows 版 CLI，勾选添加到 PATH。")}
+              : t(
+                  "新版 Windows 管理器会自动安装 CLI 并添加到 PATH。若 Agent 在另一台电脑上运行，请在那台电脑上检查或安装 CLI。",
+                )}
             {!desktop && t("打开新终端，运行 r0browser --version，看到版本号即可继续。")}
           </p>
         </li>

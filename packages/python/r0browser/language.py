@@ -30,6 +30,11 @@ _ERRORS = {
 
 
 def error_text(text):
+    if text == 'CONNECTION_LIMIT_REACHED':
+        return tr(
+            '活跃连接已达上限。请关闭其他浏览器或等待已关闭浏览器的连接释放后重试。',
+            'Connection limit reached. Close other browsers or wait for previous leases to expire, then retry.',
+        )
     if text.startswith('找不到环境：'):
         return tr(text, 'Profile not found: ' + text.split('：', 1)[1])
     return tr(text, _ERRORS.get(text, text))

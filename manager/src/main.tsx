@@ -1,3 +1,4 @@
+import { useInternational, useWebsite } from "./region";
 import CloudModeSwitcher from "./CloudModeSwitcher";
 import { t as tr, useLanguage, dateLocale, LanguageSwitcher, initializeLanguage } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
@@ -417,6 +418,8 @@ function App({
   connectionNotice: React.ReactNode;
 }) {
   useLanguage();
+  const international = useInternational();
+  const website = useWebsite();
   const [state, setState] = useState<State>({
     profiles: [],
     logs: [],
@@ -586,7 +589,7 @@ function App({
   const notifyError = (error: unknown) => {
     const text = error instanceof Error ? error.message : String(error);
     setToast({
-      text: text === "当前授权不允许启动新环境" ? "当前套餐不可用，请先充值或续费。" : text,
+      text: !international && text === "当前授权不允许启动新环境" ? "当前套餐不可用，请先充值或续费。" : text,
       bad: true,
       action: errorAction(text),
     });
@@ -1058,7 +1061,7 @@ function App({
         // The machine is full. The dialog says so instead of a short hint.
         setEditor(null);
         setFull(true);
-      } else if (!editor.id && errorAction(text) === "billing") {
+      } else if (!international && !editor.id && errorAction(text) === "billing") {
         setToast(null);
         setBillingPrompt(text);
       } else {
@@ -1405,7 +1408,7 @@ function App({
 
         <div className="nav-caption">{tr("工作空间")}</div>
         <nav>
-          {nav.map(({ name, icon: Icon }) => (
+          {nav.filter(({ name }) => !international || name !== "费用中心").map(({ name, icon: Icon }) => (
             <button
               key={name}
               className={page === name ? "nav-item chosen" : "nav-item"}
@@ -2182,12 +2185,12 @@ function App({
               userId={user.id}
               welcome={page === "个人中心" && welcome}
               agent={page === "AI & 自动化"}
-              onBilling={openBilling}
+              onBilling={international ? undefined : openBilling}
             />
           )}
           {page === "AI & 自动化" && <AIAutomation onNotify={notify} />}
 
-          {page === "费用中心" && <BillingCenter />}
+          {!international && page === "费用中心" && <BillingCenter />}
           {page === "个人中心" && <CloudAccount onSessionChange={onSessionChange} />}
 
           {page === "设置" && (
@@ -2221,7 +2224,7 @@ function App({
                 <dd>
                   <a
                     className="secondary settings-official-link"
-                    href="https://www.r0browser.com/"
+                    href={website + "/"}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -2234,7 +2237,7 @@ function App({
                 <dd>
                   <a
                     className="secondary settings-official-link"
-                    href="https://www.r0browser.com/docs/cli"
+                    href={website + "/docs/cli"}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -3316,7 +3319,7 @@ function App({
         <div className={`toast ${toast.bad ? "bad" : ""}`} role="status">
           {toast.bad ? <AlertCircle size={19} /> : <CheckCircle2 size={19} />}
           <span>{tr(toast.text)}</span>
-          {toast.action === "billing" && (
+          {!international && toast.action === "billing" && (
             <button className="toast-action" onClick={openBilling}>
               {tr("去充值")}
             </button>

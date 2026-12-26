@@ -29,6 +29,7 @@ AUTH_ERRORS = {
     'AUTH_REQUIRED',
 }
 ERRORS = AUTH_ERRORS | {
+    'CONNECTION_LIMIT_REACHED',
     'PROFILE_BUSY',
     'SESSION_EXPIRED',
     'TASK_PAUSED',
@@ -206,6 +207,9 @@ def describe(op):
     flags = {k: 'PROFILE_ID' if k == 'profile_id' else _flag(k) for k in schema['properties']}
     if op == 'browser.fill':
         flags['value'] = '--value or --value-stdin'
+    errors = ['AUTH_REQUIRED', 'SESSION_EXPIRED', 'TASK_PAUSED', 'RESULT_UNKNOWN']
+    if op == 'profile.open':
+        errors.append('CONNECTION_LIMIT_REACHED')
     return {
         'schema_version': SCHEMA,
         'operation': op,
@@ -217,7 +221,7 @@ def describe(op):
         'read_only': tool['annotations']['readOnlyHint'],
         'requires_confirmation': op in ('profile.create', 'profile.close'),
         'requires': 'active session' if 'session_id' in flags else 'authorization',
-        'errors': ['AUTH_REQUIRED', 'SESSION_EXPIRED', 'TASK_PAUSED', 'RESULT_UNKNOWN'],
+        'errors': errors,
     }
 
 

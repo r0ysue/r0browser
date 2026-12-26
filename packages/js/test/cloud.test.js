@@ -6,6 +6,22 @@ import test from 'node:test';
 
 import { ApiKeyError, CloudAccount, CloudError, cloudLogin } from '../src/index.js';
 
+test('R0_REGION selects an isolated global service and rejects unknown regions', () => {
+  const prev = process.env.R0_REGION;
+  try {
+    process.env.R0_REGION = 'global';
+    const account = new CloudAccount({ dataDir: os.tmpdir() });
+    assert.equal(account.origin, 'https://api-global.r0browser.com');
+    assert.equal(account.modeInfo().mode, 'global');
+    assert.equal(path.basename(account.path), 'cloud-account-global.json');
+    process.env.R0_REGION = 'other';
+    assert.throws(() => new CloudAccount({ dataDir: os.tmpdir() }), /R0_REGION/);
+  } finally {
+    if (prev === undefined) delete process.env.R0_REGION;
+    else process.env.R0_REGION = prev;
+  }
+});
+
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'r0-cloud-'));
 }

@@ -475,6 +475,16 @@ public sealed class CloudTests : IDisposable
     // 帮手
     // ----------------------------------------------------------------------- //
 
+    [Fact]
+    public void GlobalRegionUsesSeparateManagerFile()
+    {
+        string root = NewDirectory();
+        File.WriteAllText(Path.Combine(root, "cloud-mode.json"), "{\"mode\":\"global\"}");
+        Assert.True(CloudAccount.GlobalRegion(root));
+        Assert.Equal("cloud-account-global.json", CloudAccount.AccountFile(true));
+        Assert.Equal("cloud-account-online.json", CloudAccount.AccountFile(false));
+    }
+
     private string NewDirectory()
     {
         string directory = Path.Combine(Path.GetTempPath(), "r0browser-tests-" + Guid.NewGuid().ToString("N"));

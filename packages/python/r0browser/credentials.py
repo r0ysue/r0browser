@@ -61,7 +61,11 @@ ENV_PASSWORD = 'R0_PASSWORD'
 # The public site. The account centre of that site shows the default API key of
 # a signed-in user, which is the only place a key can be read without a session
 # of this library.
-SITE_URL = 'https://www.r0browser.com/'
+SITE_URL = (
+    'https://global.r0browser.com/'
+    if os.getenv('R0_REGION', '').strip().lower() == 'global'
+    else 'https://www.r0browser.com/'
+)
 # The directory this module owns under the data root of the manager. It holds
 # the same files the manager writes for itself, encrypted the same way, so a
 # session of the desktop client is never touched by this module.

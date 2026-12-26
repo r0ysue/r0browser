@@ -275,7 +275,12 @@ def is_trusted_download_response_url(url, api_origin, asset_id):
         return True
     parsed = urlparse(str(url or ''))
     return (
-        _same_origin(parsed, TRUSTED_DOWNLOAD_ORIGIN)
+        _same_origin(
+            parsed,
+            'https://download-global.r0browser.com'
+            if api_origin == 'https://api-global.r0browser.com'
+            else TRUSTED_DOWNLOAD_ORIGIN,
+        )
         and parsed.path == f'/software/assets/{asset_id}'
         and not parsed.fragment
     )

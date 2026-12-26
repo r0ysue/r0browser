@@ -31,8 +31,11 @@ def browser_login(args, server):
                 'Browser sign-in requires a terminal. Use --email and R0_ACCOUNT_PASSWORD in scripts.',
             ),
         )
-    local = server.cloud.mode == 'local'
-    site = 'http://localhost:3000' if local else 'https://www.r0browser.com'
+    site = {
+        'local': 'http://localhost:3000',
+        'online': 'https://www.r0browser.com',
+        'global': 'https://global.r0browser.com',
+    }[server.cloud.mode]
     url = site + '/account/cli'
     print(
         tr(

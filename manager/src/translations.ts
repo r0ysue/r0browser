@@ -13,7 +13,9 @@ const translations: Record<string, string> = {
   "选择使用方式": "Choose your setup",
   "安装 CLI": "Install the CLI",
   "下载 CLI": "Download CLI",
-  "在运行 Agent 的电脑上安装 Windows 版 CLI，勾选添加到 PATH。": "Install the Windows CLI on the agent’s computer and select Add to PATH. ",
+  "确认 CLI 可用": "Check the CLI",
+  "新版 Windows 管理器会自动安装 CLI 并添加到 PATH。若 Agent 在另一台电脑上运行，请在那台电脑上检查或安装 CLI。":
+    "Recent Windows Manager installers include the CLI and add it to PATH. If your agent runs on another computer, check or install the CLI there. ",
   "在运行 Agent 的电脑上按下载页说明安装 Linux 版 CLI，然后重新打开 Bash。": "Follow the Linux CLI instructions on the download page on the agent’s computer and reopen Bash. ",
   "打开新终端，运行 r0browser --version，看到版本号即可继续。": "In a new terminal, run r0browser --version and check that a version appears.",
   "在终端配置 API Key": "Set your API key in the terminal",
@@ -110,6 +112,7 @@ const translations: Record<string, string> = {
     "Could not open your account. Visit the website to view it.",
   服务模式: "Service mode",
   上线模式: "Online mode",
+  中国大陆: "Mainland China",
   本地模式: "Local mode",
   本地开发: "Local development",
   "正在读取…": "Loading…",

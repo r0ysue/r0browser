@@ -110,6 +110,7 @@ class Check:
     started: float = field(default_factory=time.monotonic)
     advice: str = ''
     via_proxy: bool = False
+    host: str = HOST
 
     def begin(self, stage):
         self.stage = stage
@@ -162,7 +163,7 @@ class Check:
             'R0Browser  |  登录服务网络检测',
             f'检测结果    {self.summary()}',
             f'检测时间    {display_time(self.now)}（电脑时间）',
-            f'检测目标    https://{HOST}{READY}',
+            f'检测目标    https://{self.host}{READY}',
             f'网络路径    {self.route}',
             f'检测环境    Python {sys.version.split()[0]} / {ssl.OPENSSL_VERSION}',
         ]
@@ -218,9 +219,9 @@ class Check:
 def open_route(result):
     # Match urllib's proxy selection. Never log the URL or forward proxy credentials.
     proxy = request.getproxies().get('https')
-    if not proxy or request.proxy_bypass(HOST):
+    if not proxy or request.proxy_bypass(result.host):
         result.route = '直连（按客户端设置）'
-        return http.client.HTTPConnection(HOST, 443, timeout=TIMEOUT)
+        return http.client.HTTPConnection(result.host, 443, timeout=TIMEOUT)
     result.via_proxy = True
     result.route = '环境变量代理' if request.getproxies_environment().get('https') else '系统代理'
     parts = urlsplit(proxy if '://' in proxy else '//' + proxy)
@@ -229,7 +230,7 @@ def open_route(result):
     if parts.username is not None:
         result.notes.append('代理配置包含身份信息，本次检测不发送代理凭据。')
     conn = http.client.HTTPConnection(parts.hostname, parts.port or 443, timeout=TIMEOUT)
-    conn.set_tunnel(HOST, 443)
+    conn.set_tunnel(result.host, 443)
     return conn
 
 
@@ -307,7 +308,7 @@ def check_api(tls, result):
     tls.settimeout(6)
     tls.sendall(
         (
-            f'GET {READY} HTTP/1.1\r\nHost: {HOST}\r\n'
+            f'GET {READY} HTTP/1.1\r\nHost: {result.host}\r\n'
             'Accept: application/json\r\nX-R0-Client: desktop\r\nConnection: close\r\n\r\n'
         ).encode('ascii')
     )
@@ -381,8 +382,8 @@ def handshake(tls, result):
         check_api(tls, result)
 
 
-def check():
-    result = Check()
+def check(*, international=False):
+    result = Check(host='api-global.r0browser.com' if international else HOST)
     conn = None
     try:
         conn = open_route(result)
@@ -395,7 +396,7 @@ def check():
         if context.post_handshake_auth is not None:
             context.post_handshake_auth = True
         with context.wrap_socket(
-            conn.sock, server_hostname=HOST, do_handshake_on_connect=False
+            conn.sock, server_hostname=result.host, do_handshake_on_connect=False
         ) as tls:
             handshake(tls, result)
     except socket.gaierror:
@@ -434,7 +435,7 @@ def check():
     return result
 
 
-def recent_login_failure(log_dir, now):
+def recent_login_failure(log_dir, now, mode='online'):
     """Show the last actual sign-in separately from the anonymous probe; never echo free text."""
     try:
         with (log_dir / 'auth-network.json').open('rb') as handle:
@@ -446,7 +447,7 @@ def recent_login_failure(log_dir, now):
             if (
                 not isinstance(row, dict)
                 or row.get('operation') != 'login'
-                or row.get('mode') != 'online'
+                or row.get('mode') != mode
             ):
                 continue
             path = row.get('path')
@@ -487,13 +488,13 @@ def recent_login_failure(log_dir, now):
     return ''
 
 
-def manager_report(log_dir: Path):
+def manager_report(log_dir: Path, *, international=False):
     """Keep only the most recent local report, outside the diagnostic upload allowlist."""
     if not _check_lock.acquire(blocking=False):
         raise ValueError('正在检测网络，请稍后重试。')
     try:
-        result = check()
-        previous = recent_login_failure(log_dir, result.now)
+        result = check(international=True) if international else check()
+        previous = recent_login_failure(log_dir, result.now, 'global' if international else 'online')
         if previous:
             result.notes.append(f'最近一次登录失败（历史记录）    {previous}')
         report = result.report()
@@ -523,7 +524,7 @@ def manager_report(log_dir: Path):
             'verified': result.verified,
             'verify_code': result.code,
             'error': result.error,
-            'host': HOST,
+            'host': result.host,
             'checked_at': result.now.isoformat(),
             'chain': [
                 {

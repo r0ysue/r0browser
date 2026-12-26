@@ -112,15 +112,26 @@ class CloudAccount:
         self._cli_until = 0.0
         self._cli_binding = None
         self.online_only = bool(online_only)
-        self.origins = {'local': 'http://127.0.0.1:8088', 'online': 'https://api.r0browser.com'}
+        self.origins = {
+            'local': 'http://127.0.0.1:8088',
+            'online': 'https://api.r0browser.com',
+            'global': 'https://api-global.r0browser.com',
+        }
         mode = 'online'
         if not self.online_only:
             configured = os.environ.get('R0_CLOUD_API', '').rstrip('/')
-            mode = 'local' if configured == self.origins['local'] else 'online'
             if configured and configured not in self.origins.values():
-                raise ValueError('R0_CLOUD_API must be the local or online server URL')
-            if self.settings_path.exists():
-                mode = json.loads(self.settings_path.read_text(encoding='utf-8')).get('mode', mode)
+                raise ValueError('R0_CLOUD_API must be a supported server URL')
+            mode = next((key for key, url in self.origins.items() if url == configured), mode)
+        if self.settings_path.exists():
+            saved = json.loads(self.settings_path.read_text(encoding='utf-8')).get('mode', mode)
+            if not self.online_only or saved in ('online', 'global'):
+                mode = saved
+        region = os.getenv('R0_REGION', '').strip().lower()
+        if region:
+            if region not in ('cn', 'global'):
+                raise ValueError('R0_REGION must be cn or global')
+            mode = 'global' if region == 'global' else 'online'
         self._select_mode(mode)
         self.required = os.environ.get('R0_CLOUD_REQUIRED', 'true').lower() != 'false'
         # What the service said about the sampled generator, and when it said
@@ -136,8 +147,12 @@ class CloudAccount:
         self.origin = self.origins[mode]
         # Legacy accounts belong only to the local environment. Never send them to production.
         self.path = self.data_dir / (
-            'cloud-account.json' if mode == 'local' else 'cloud-account-online.json'
+            'cloud-account.json' if mode == 'local' else f'cloud-account-{mode}.json'
         )
+
+    def _same_service(self, mode):
+        # Both production entry points use the same workspace IDs. Sessions stay separate.
+        return mode == self.mode or (mode in ('online', 'global') and self.mode in ('online', 'global'))
 
     def _clear_diagnostic_queue(self):
         try:
@@ -151,10 +166,12 @@ class CloudAccount:
 
     def set_mode(self, mode):
         with self.lock:
-            if self.online_only:
-                if mode != 'online':
-                    raise ValueError('发布版本仅支持上线模式')
+            if self.online_only and mode not in ('online', 'global'):
+                raise ValueError('发布版本仅支持上线模式')
+            if mode == self.mode:
                 return self.mode_info()
+            if os.getenv('R0_REGION', '').strip():
+                raise ValueError('Unset R0_REGION before switching service regions')
             if mode not in self.origins:
                 raise ValueError('无效的服务模式')
             temp = self.settings_path.with_suffix('.tmp')
@@ -162,6 +179,10 @@ class CloudAccount:
             temp.replace(self.settings_path)
             self._clear_diagnostic_queue()
             self._select_mode(mode)
+            self._cli_binding = None
+            self._cli_grant = {}
+            self._cli_until = 0.0
+            self._sampled_capability = None
             return self.mode_info()
 
     def load(self):
@@ -185,7 +206,7 @@ class CloudAccount:
         binding = self.data_dir / 'cli-owner.json'
         if binding.is_file():
             owner = json.loads(binding.read_text(encoding='utf8'))
-            if owner['mode'] == self.mode:
+            if self._same_service(owner['mode']):
                 return {'installation_id': owner['installation_id']}
         return {'installation_id': str(uuid.uuid4())}
 
@@ -267,7 +288,7 @@ class CloudAccount:
         owner = json.loads(path.read_text('utf8'))
         data = self.load()
         return (
-            owner.get('mode') == self.mode
+            self._same_service(owner.get('mode'))
             and owner.get('key_digest') == key_digest(self.cli_key)
             and (not data.get('tokens') or data.get('user_id') == owner.get('user_id'))
         )
@@ -283,7 +304,7 @@ class CloudAccount:
             with ProcessFileLock(self.data_dir / 'cli-owner.lock', timeout=15):
                 owner_path = self.data_dir / 'cli-owner.json'
                 owner = json.loads(owner_path.read_text('utf8')) if owner_path.exists() else {}
-                if owner and owner['mode'] != self.mode:
+                if owner and not self._same_service(owner['mode']):
                     raise ValueError('ACCOUNT_MISMATCH')
                 data = self.load()
                 expected = owner.get('user_id')
@@ -306,7 +327,10 @@ class CloudAccount:
                 result = self.http('auth/cli/key-status' if inspect else 'auth/cli/key-exchange', body)
                 if inspect:
                     return result
-                if owner and owner['workspace_id'] != result['workspace_id']:
+                if owner and (
+                    owner['workspace_id'] != result['workspace_id']
+                    or owner['user_id'] != result['user_id']
+                ):
                     raise ValueError('ACCOUNT_MISMATCH')
                 if owner.get('key_digest') != key_digest(self.cli_key):
                     binding = {'mode': self.mode, 'user_id': result['user_id'],
@@ -547,7 +571,22 @@ class CloudAccount:
 
     def check_launch(self):
         if self.cli_key:
-            return self.authenticated('client/launch-check', {})
+            result = self.authenticated('client/launch-check', {})
+            entitlement = result.get('entitlement') or {}
+            # Older APIs report live leases for trials only via me/entitlement.
+            # Profile count is independent. The kernel still owns admission.
+            if entitlement.get('registration_trial') and 'active_connections' not in entitlement:
+                try:
+                    entitlement = self.authenticated(SEAT_SOURCE)
+                except CloudUnreachable:
+                    # The mandatory launch check already succeeded. A missing
+                    # snapshot cannot establish that the account is full.
+                    return result
+            seats = normalize_seats(entitlement)
+            active, limit = seats['active_connections'], seats['limit']
+            if active is not None and limit is not None and 0 < limit <= active:
+                raise ValueError('CONNECTION_LIMIT_REACHED')
+            return result
         if not self.required:
             return None
         cache = EntitlementCache(self.data_dir)
@@ -908,6 +947,8 @@ class CloudAccount:
         return {'ok': True}
 
     def expansions(self, action=None, body=None):
+        if self.mode == 'global':
+            raise ValueError('Billing is unavailable on the international site')
         path = 'me/expansions' + ('/' + action if action else '')
         return self.authenticated(path, body)
 
@@ -916,6 +957,8 @@ class CloudAccount:
         return self._http('public/releases')
 
     def payments(self, action='', body=None):
+        if self.mode == 'global':
+            raise ValueError('Billing is unavailable on the international site')
         if action in ('options', 'orders'):
             if action == 'options' and body is not None:
                 raise ValueError('无效操作')

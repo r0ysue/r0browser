@@ -4,11 +4,6 @@ import { t, useLanguage } from "./i18n";
 const RELEASE_BUILD = import.meta.env.VITE_R0_RELEASE_BUILD === "true";
 
 export default function CloudModeSwitcher() {
-  if (RELEASE_BUILD) return null;
-  return <CloudModeSelector />;
-}
-
-function CloudModeSelector() {
   useLanguage();
   const [mode, setMode] = useState(""),
     [origin, setOrigin] = useState(""),
@@ -60,8 +55,9 @@ function CloudModeSelector() {
         onChange={(e) => void change(e.target.value)}
       >
         {!mode && <option value="">{t("正在读取…")}</option>}
-        <option value="online">{t("上线模式")}</option>
-        <option value="local">{t("本地模式")}</option>
+        <option value="online">{t("中国大陆")}</option>
+        <option value="global">International</option>
+        {!RELEASE_BUILD && <option value="local">{t("本地模式")}</option>}
       </select>
       {error && (
         <small role="alert" style={{ color: "#b42318" }}>

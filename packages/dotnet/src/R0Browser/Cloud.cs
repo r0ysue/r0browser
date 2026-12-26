@@ -29,8 +29,22 @@ public sealed class CloudAccount : ICloudAccount
     /// <summary>线上服务。</summary>
     private const string OnlineOrigin = "https://api.r0browser.com";
 
-    /// <summary>账号文件的名字，与桌面管理器保持一致。</summary>
-    private const string AccountFileName = "cloud-account-online.json";
+    internal const string GlobalOrigin = "https://api-global.r0browser.com";
+
+    internal static bool GlobalRegion(string? root = null)
+    {
+        string? region = Environment.GetEnvironmentVariable("R0_REGION")?.Trim().ToLowerInvariant();
+        if (region == "global") return true;
+        if (region == "cn") return false;
+        if (!string.IsNullOrEmpty(region)) throw new CloudException("R0_REGION must be cn or global");
+        string file = Path.Combine(root ?? Paths.DataRoot(), "cloud-mode.json");
+        if (!File.Exists(file)) return false;
+        return JsonNode.Parse(File.ReadAllText(file))?["mode"]?.ToString() == "global";
+    }
+
+    internal static string AccountFile(bool global) =>
+        global ? "cloud-account-global.json" : "cloud-account-online.json";
+
 
     private const string TransportMessage = "无法连接云端服务，请检查网络后重试";
     private const string UnparsableMessage = "云端返回了无法解析的响应";
@@ -65,10 +79,10 @@ public sealed class CloudAccount : ICloudAccount
     {
         if (string.IsNullOrWhiteSpace(dataDir)) throw new CloudException("云端账号需要一个数据目录");
         _dataDir = dataDir;
-        _path = Path.Combine(dataDir, AccountFileName);
+        _origin = string.IsNullOrWhiteSpace(origin) ? (GlobalRegion() ? GlobalOrigin : OnlineOrigin) : origin!;
+        _path = Path.Combine(dataDir, AccountFile(_origin == GlobalOrigin));
         _persistTokens = persistTokens;
         _readOnly = false;
-        _origin = string.IsNullOrWhiteSpace(origin) ? OnlineOrigin : origin!;
         _timeoutMs = timeoutMs > 0 ? timeoutMs : 10_000;
         _http = http ?? new HttpClient();
         _required = ReadRequired();
@@ -81,8 +95,8 @@ public sealed class CloudAccount : ICloudAccount
     /// 只读账号：令牌来自桌面管理器的文件，这个账号永远不会写回那个文件，
     /// 连刷新出来的令牌也只留在内存里。只由 <see cref="ManagerAccount"/> 使用。
     /// </summary>
-    internal CloudAccount(string dataDir, JsonObject tokens)
-        : this(dataDir, false, null, 10_000, null)
+    internal CloudAccount(string dataDir, JsonObject tokens, bool global)
+        : this(dataDir, false, global ? GlobalOrigin : OnlineOrigin, 10_000, null)
     {
         _readOnly = true;
         _tokens = tokens;
@@ -200,7 +214,7 @@ public sealed class CloudAccount : ICloudAccount
         {
             ["signed_in"] = signedIn,
             ["required"] = _required,
-            ["mode"] = "online",
+            ["mode"] = _origin == GlobalOrigin ? "global" : "online",
             ["origin"] = _origin,
             ["switchable"] = false,
         };
@@ -667,7 +681,7 @@ public static class CloudLogin
 /// </summary>
 public static class ManagerAccount
 {
-    private const string AccountFileName = "cloud-account-online.json";
+
     private const int NonceSize = 12;
     private const int TagSize = 16;
     private const int KeySize = 32;
@@ -680,7 +694,8 @@ public static class ManagerAccount
     public static CloudAccount? TryLoad(string? dataRoot = null)
     {
         string root = string.IsNullOrWhiteSpace(dataRoot) ? Paths.DataRoot() : dataRoot!;
-        string path = Path.Combine(root, AccountFileName);
+        bool global = CloudAccount.GlobalRegion(root);
+        string path = Path.Combine(root, CloudAccount.AccountFile(global));
 
         JsonObject? file = null;
         try
@@ -707,7 +722,7 @@ public static class ManagerAccount
 
         // 令牌要离开这个文件的对象，所以先复制一份。
         JsonObject copy = JsonNode.Parse(tokens.ToJsonString()) as JsonObject ?? new JsonObject();
-        return new CloudAccount(root, copy);
+        return new CloudAccount(root, copy, global);
     }
 
     private static JsonObject? DecryptTokens(string root, string secret)

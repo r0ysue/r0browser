@@ -15,7 +15,7 @@ import path from 'node:path';
 import { ENV_CLOUD_REQUIRED } from './constants.js';
 import { CloudError } from './errors.js';
 import { isPlainObject } from './fingerprint.js';
-import { IS_LINUX, IS_MACOS, IS_WINDOWS, KERNEL_PLATFORM_ID } from './paths.js';
+import { globalRegion, IS_LINUX, IS_MACOS, IS_WINDOWS, KERNEL_PLATFORM_ID } from './paths.js';
 
 const DEVICE_NAMES = {
   windows: 'Windows PC',
@@ -56,10 +56,14 @@ export class CloudAccount {
     if (!dataDir) throw new CloudError('云端账号需要一个数据目录');
     this.dataDir = dataDir;
     this.persistTokens = Boolean(persistTokens);
-    this.origins = { local: 'http://127.0.0.1:8088', online: 'https://api.r0browser.com' };
-    this.mode = 'online';
-    this.origin = origin || this.origins.online;
-    this.path = path.join(dataDir, 'cloud-account-online.json');
+    this.origins = {
+      local: 'http://127.0.0.1:8088',
+      online: 'https://api.r0browser.com',
+      global: 'https://api-global.r0browser.com',
+    };
+    this.origin = origin || (globalRegion() ? this.origins.global : this.origins.online);
+    this.mode = this.origin === this.origins.global ? 'global' : 'online';
+    this.path = path.join(dataDir, `cloud-account-${this.mode}.json`);
     this.required = String(process.env[ENV_CLOUD_REQUIRED] || 'true').toLowerCase() !== 'false';
     this.timeoutMs = timeoutMs;
     this.fetchImpl = fetchImpl || globalThis.fetch;

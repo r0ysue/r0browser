@@ -110,6 +110,7 @@ class AIAutomationTests(fixtures.KernelNavigationTests):
             'href', 'https://www.r0browser.com/download#cli-install'
         )
         quick.get_by_role('button', name='Windows 桌面').click()
+        expect(quick).to_contain_text('自动安装 CLI 并添加到 PATH')
         expect(quick).to_contain_text('添加用户变量')
         quick.get_by_role('button', name='复制命令').click()
         self.assertEqual(self.page.evaluate('window.copiedText'), 'r0browser auth status --json')
@@ -189,6 +190,9 @@ class AIAutomationTests(fixtures.KernelNavigationTests):
         expect(self.page.get_by_role('heading', name='Quick start')).to_be_visible()
         expect(self.page.locator('.agent-more summary')).to_contain_text('Not found in PATH')
         self.page.get_by_role('button', name='Windows desktop').click()
+        expect(self.page.locator('.agent-start')).to_contain_text(
+            'include the CLI and add it to PATH'
+        )
         expect(self.page.locator('.agent-start')).to_contain_text('Add a user variable')
         expect(self.page.locator('.agent-start')).not_to_contain_text('配置')
         expect(self.page.get_by_role('link', name='Download CLI')).to_be_visible()

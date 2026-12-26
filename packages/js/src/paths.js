@@ -42,6 +42,20 @@ export function defaultRoamingData() {
 export const ROAMING_DATA = path.resolve(defaultRoamingData());
 const DATA_OVERRIDE = String(process.env.CLEARCOTE_MANAGER_DATA || '').trim();
 export const DATA = path.resolve(DATA_OVERRIDE || path.join(ROAMING_DATA, 'r0browser'));
+/** Follow the installed Manager's region unless a script explicitly chooses one. */
+export function globalRegion() {
+  const region = (process.env.R0_REGION || '').trim().toLowerCase();
+  if (region === 'global') return true;
+  if (region === 'cn') return false;
+  if (region) throw new Error('R0_REGION must be cn or global');
+  try {
+    return JSON.parse(fs.readFileSync(path.join(DATA, 'cloud-mode.json'), 'utf8')).mode === 'global';
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
 export const KERNEL_INSTALL_ROOT = path.resolve(
   process.env.R0_BROWSER_KERNELS_DIR || path.join(ROAMING_DATA, 'r0browser', 'cwd_global')
 );

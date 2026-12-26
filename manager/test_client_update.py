@@ -297,11 +297,13 @@ class ClientUpdateTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == 'nt', 'Windows update helper')
     def test_real_helper_verifies_exe_then_cancels_without_installing(self):
-        artifact = (
+        configured = os.getenv('R0_TEST_WINDOWS_INSTALLER')
+        default = (
             Path(__file__).resolve().parent.parent
             / 'artifacts/installer/R0Browser-Setup-0.1.2-x64.exe'
         )
-        if not artifact.exists():
+        artifact = Path(configured) if configured else default
+        if not configured and not artifact.exists():
             self.skipTest('Build an installer first')
         from manager.kernel_manager import KernelManager, windows_file_version
 
@@ -325,7 +327,7 @@ class ClientUpdateTests(unittest.TestCase):
                 installer=str(installer),
                 sha256=sha,
                 size=installer.stat().st_size,
-                version=windows_file_version(installer).rsplit('.', 1)[0],
+                version=windows_file_version(installer),
                 executable=str(self.root / 'absent/R0Browser.exe'),
                 port=19740,
             )

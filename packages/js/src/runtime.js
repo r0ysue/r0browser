@@ -7,14 +7,16 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { KernelNotFoundError } from './errors.js';
-import { isFile } from './paths.js';
+import { globalRegion, isFile } from './paths.js';
 
 const execute = promisify(execFile);
 const pin = JSON.parse(readFileSync(new URL('./windows-runtime.json', import.meta.url)));
 const limit = 128 * 1024 * 1024;
 
 function archiveUrl() {
-  const base = process.env.R0_CLI_BASE_URL || 'https://www.r0browser.com/cli-packages/';
+  const base = process.env.R0_CLI_BASE_URL || (globalRegion()
+    ? 'https://global.r0browser.com/cli-packages/'
+    : 'https://www.r0browser.com/cli-packages/');
   const url = new URL(base);
   const local = url.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname);
   if ((!local && url.protocol !== 'https:') || url.username || url.password || url.search || url.hash) {
