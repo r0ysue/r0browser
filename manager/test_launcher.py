@@ -27,6 +27,39 @@ def modules(**overrides):
     return table
 
 
+class KeyLaunchTests(unittest.TestCase):
+    def test_sdk_key_is_scoped_and_reuses_only_the_device_id(self):
+        from cloud import CloudAccount
+
+        with tempfile.TemporaryDirectory() as directory:
+            account = CloudAccount(Path(directory), None, online_only=True)
+            grant = {'access_token': 'preview', 'scope': 'browser'}
+            seats = {'total_instances': 1, 'active_connections': 0}
+            preview = {'fingerprint_config': {'sample': True}}
+            with patch.object(launcher, '_account', return_value=account), patch.object(
+                account, 'http', side_effect=[grant, seats, preview, grant, dict(seats, active_connections=1)]
+            ) as http:
+                raw, _ = launcher.resolve_fingerprint(platform='windows', api_key='fixture-key')
+                self.assertEqual(raw, preview['fingerprint_config'])
+                with self.assertRaisesRegex(launcher.FingerprintError, 'CONNECTION_LIMIT_REACHED'):
+                    launcher.resolve_fingerprint(platform='macos', api_key='fixture-key')
+                calls = http.call_args_list
+                self.assertEqual(calls[0].args[0], 'auth/cli/key-exchange')
+                self.assertEqual(calls[0].args[1]['api_key'], 'fixture-key')
+                self.assertEqual(calls[2].args[2], 'preview')
+                self.assertNotIn('api_key', calls[2].args[1])
+                self.assertEqual(calls[0].args[1]['installation_id'], calls[3].args[1]['installation_id'])
+                self.assertEqual(len(calls), 5)
+            identity = Path(directory) / 'sdk-installation.id'
+            self.assertEqual(identity.read_text(), calls[0].args[1]['installation_id'])
+            self.assertFalse((Path(directory) / 'cli-owner.json').exists())
+            self.assertFalse(account.path.exists())
+
+    def test_explicit_config_does_not_exchange_the_key(self):
+        with patch.object(launcher, '_account', side_effect=AssertionError('unexpected cloud')):
+            self.assertEqual(launcher.resolve_fingerprint({'sample': True}, api_key='key')[1], 'argument')
+
+
 class PolicyTests(unittest.TestCase):
     """A template snapshot is not a set of modules until the kernel reads it."""
 

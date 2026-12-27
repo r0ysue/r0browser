@@ -20,7 +20,7 @@
 
 [Windows 安装](docs/cli.zh-CN.md#windows) · [Linux 安装](docs/cli.zh-CN.md#linux) · [虚拟机测试](docs/cli-linux-vm.zh-CN.md) · [首次运行](docs/cli.zh-CN.md#首次运行) · [命令速查](docs/cli.zh-CN.md#命令速查)
 
-**[官网下载 CLI 0.3.3](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.3-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.3-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.3-linux-x64.tar.gz)
+**[官网下载 CLI 0.3.4](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.4-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.4-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.4-linux-x64.tar.gz)
 
 Windows 运行安装器后重新打开 PowerShell。Linux 需要 x86_64、glibc 2.28 或更高版本。三个包都自带 CLI 运行时，无需 Python、编译器和桌面管理器。Windows 安装器未签名，安装前请按[安装指南](docs/cli.zh-CN.md)核对 SHA-256。完成安装后运行以下命令。
 

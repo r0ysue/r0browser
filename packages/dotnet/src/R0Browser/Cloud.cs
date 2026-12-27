@@ -59,6 +59,45 @@ public sealed class CloudAccount : ICloudAccount
     private readonly int _timeoutMs;
     private readonly HttpClient _http;
     private readonly bool _required;
+    private static readonly HttpClient SdkHttp = new(new HttpClientHandler { AllowAutoRedirect = false });
+    private string? _sdkKey;
+
+    internal static CloudAccount ForApiKey(string key, string? directory = null, HttpClient? http = null) =>
+        new CloudAccount(directory ?? Paths.DataRoot(), http: http ?? SdkHttp) { _sdkKey = key };
+
+    // Publish only the installation UUID, shared with Python and Node.js.
+    private string SdkInstallationId()
+    {
+        string file = Path.Combine(_dataDir, "sdk-installation.id");
+        if (!File.Exists(file))
+        {
+            Directory.CreateDirectory(_dataDir);
+            string id = Guid.NewGuid().ToString();
+            string temp = Path.Combine(_dataDir, $"sdk-installation.{id}.tmp");
+            File.WriteAllText(temp, id);
+            try { File.Move(temp, file); }
+            catch (IOException) when (File.Exists(file)) { }
+            finally { File.Delete(temp); }
+        }
+        if (!Guid.TryParseExact(File.ReadAllText(file).Trim(), "D", out Guid installation))
+            throw new CloudException("无效的 SDK 设备标识");
+        return installation.ToString();
+    }
+
+    private async Task<string> ExchangeKeyAsync(string key, CancellationToken cancellationToken)
+    {
+        var body = RegisterBody(new JsonObject { ["installation_id"] = SdkInstallationId() });
+        body["api_key"] = key;
+        JsonObject grant = await ObjectAsync("auth/cli/key-exchange", body, null, cancellationToken)
+            .ConfigureAwait(false);
+        if (AsString(grant["scope"]) != "browser" || TokenValue(grant, "access_token") is not string token)
+            throw new CloudException("云端未返回有效的浏览器授权");
+        JsonObject seats = await ObjectAsync("me/entitlement", null, token, cancellationToken).ConfigureAwait(false);
+        int? limit = AsInt(seats["total_instances"]);
+        if (limit > 0 && AsInt(seats["active_connections"]) >= limit)
+            throw new CloudException("CONNECTION_LIMIT_REACHED");
+        return token;
+    }
 
     /// <summary>只读账号永远不写自己的文件：它读的是桌面管理器的文件。</summary>
     private bool _readOnly;
@@ -269,7 +308,9 @@ public sealed class CloudAccount : ICloudAccount
         {
             throw new CloudException("离线开发模式不支持云端指纹采样，请传入 fingerprint=<指纹配置>");
         }
-        await EnsureDeviceAsync(cancellationToken).ConfigureAwait(false);
+        string? access = null;
+        if (_sdkKey != null) access = await ExchangeKeyAsync(_sdkKey, cancellationToken).ConfigureAwait(false);
+        else await EnsureDeviceAsync(cancellationToken).ConfigureAwait(false);
 
         JsonArray languages = SplitLanguages(request.Language);
         var body = new JsonObject
@@ -283,9 +324,10 @@ public sealed class CloudAccount : ICloudAccount
         string template = Trimmed(request.FingerprintTemplateId);
         if (template.Length > 0) body["fingerprint_template_id"] = template;
 
-        JsonObject result = RequireObject(
-            await AuthenticatedAsync("client/fingerprints/generate-v3", body, cancellationToken)
-                .ConfigureAwait(false));
+        const string endpoint = "client/fingerprints/generate-v3";
+        JsonObject result = access != null
+            ? await ObjectAsync(endpoint, body, access, cancellationToken).ConfigureAwait(false)
+            : RequireObject(await AuthenticatedAsync(endpoint, body, cancellationToken).ConfigureAwait(false));
         if (result["fingerprint_config"] is not JsonObject config) throw new CloudException(NoFingerprintMessage);
 
         int? schema = AsInt(result["config_schema"]);
@@ -650,7 +692,7 @@ public static class CloudLogin
         {
             throw new ApiKeyException(
                 "登录云端需要邮箱和密码（参数 email/password 或环境变量 R0_EMAIL、R0_PASSWORD）。" +
-                "没有云端账号时，请改用 apiKey + fingerprint=<指纹配置文件>。");
+                "已有 API Key 时，设置 R0_API_KEY 并直接调用 Launcher.LaunchAsync()。");
         }
 
         string directory = string.IsNullOrWhiteSpace(accountDir)

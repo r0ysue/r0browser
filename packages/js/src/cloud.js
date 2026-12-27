@@ -37,6 +37,29 @@ function deviceName() {
   return node || DEVICE_NAME;
 }
 
+// Publish a complete UUID in one operation. Python and .NET use the same file.
+function sdkInstallationId(directory) {
+  const file = path.join(directory, 'sdk-installation.id');
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(directory, { recursive: true });
+    const id = crypto.randomUUID();
+    const temp = path.join(directory, `sdk-installation.${id}.tmp`);
+    fs.writeFileSync(temp, id, { flag: 'wx', mode: 0o600 });
+    try {
+      fs.linkSync(temp, file);
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    } finally {
+      fs.unlinkSync(temp);
+    }
+  }
+  const value = fs.readFileSync(file, 'ascii').trim();
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value)) {
+    throw new CloudError('无效的 SDK 设备标识');
+  }
+  return value;
+}
+
 export class CloudAccount {
   /**
    * @param {object} options
@@ -128,6 +151,7 @@ export class CloudAccount {
     let response;
     try {
       response = await this.fetchImpl(`${this.origin}/api/v1/${apiPath}`, {
+        redirect: 'error',
         method: sendsBody ? 'POST' : 'GET',
         headers,
         body: sendsBody ? JSON.stringify(body) : undefined,
@@ -272,11 +296,29 @@ export class CloudAccount {
    * account is used. The answer is the fingerprint a reservation would have
    * given for the same seed.
    */
-  async fingerprintPreview(config = {}) {
+  async fingerprintPreview(config = {}, apiKey = null) {
     if (!this.required) {
       throw new CloudError('离线开发模式不支持云端指纹采样，请传入 fingerprint=<指纹配置>');
     }
-    await this.ensureDevice();
+    let access;
+    if (apiKey) {
+      const grant = await this.http('auth/cli/key-exchange', {
+        api_key: apiKey,
+        installation_id: sdkInstallationId(this.dataDir),
+        name: deviceName(),
+        platform: KERNEL_PLATFORM_ID,
+      });
+      if (grant?.scope !== 'browser' || !grant.access_token) {
+        throw new CloudError('云端未返回有效的浏览器授权');
+      }
+      access = grant.access_token;
+      const seats = await this.http('me/entitlement', null, access);
+      if (seats?.total_instances > 0 && seats.active_connections >= seats.total_instances) {
+        throw new CloudError('CONNECTION_LIMIT_REACHED');
+      }
+    } else {
+      await this.ensureDevice();
+    }
     const languages = splitLanguages(config.language);
     const body = {
       platform: String(config.platform || 'windows').trim() || 'windows',
@@ -287,7 +329,8 @@ export class CloudAccount {
     };
     const template = String(config.fingerprint_template_id || '').trim();
     if (template) body.fingerprint_template_id = template;
-    const result = await this.authenticated('client/fingerprints/generate-v3', body);
+    const endpoint = 'client/fingerprints/generate-v3';
+    const result = access ? await this.http(endpoint, body, access) : await this.authenticated(endpoint, body);
     if (!isPlainObject(result)) throw new CloudError('服务端未返回有效的浏览器指纹配置');
     return {
       config_schema: result.config_schema || 2,

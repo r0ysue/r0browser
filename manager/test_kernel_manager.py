@@ -903,6 +903,29 @@ class InstallationRegressionTests(unittest.TestCase):
         )
 
     @unittest.skipUnless(IS_WINDOWS, 'uses Windows file copy')
+    def test_publish_waits_for_a_longer_lock_on_the_verified_sibling(self):
+        original_replace = Path.replace
+        tries = []
+
+        def locked(path, target):
+            if path.suffix == '.ready':
+                tries.append(path)
+            if path.name == 'Chrome-Bin' or (path.suffix == '.ready' and len(tries) <= 12):
+                error = PermissionError('locked during file verification')
+                error.winerror = 5
+                raise error
+            return original_replace(path, target)
+
+        with (
+            patch.object(Path, 'replace', new=locked),
+            patch('manager.kernel_manager.time.sleep'),
+        ):
+            result = self.download()
+        self.assertEqual(result['status'], 'completed', result)
+        self.assertEqual(len(tries), 13)
+        self.assertTrue(self.manager._kernel_available(VERSION))
+
+    @unittest.skipUnless(IS_WINDOWS, 'uses Windows file copy')
     def test_publish_retries_from_a_validated_sibling_after_access_denied(self):
         self.assertEqual(self.download()['status'], 'completed')
         final = self.manager._version_directory(VERSION)

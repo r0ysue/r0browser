@@ -90,6 +90,19 @@ public sealed class R0BrowserInstance : IAsyncDisposable
     {
         if (_closed) return;
         _closed = true;
+        if (_session.Process is { } owned)
+        {
+            try
+            {
+                var cdp = await _browser.NewBrowserCDPSessionAsync();
+                await cdp.SendAsync("Browser.close").WaitAsync(TimeSpan.FromSeconds(3));
+                await owned.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch
+            {
+                // The connection may disappear as the kernel shuts down.
+            }
+        }
         try
         {
             await _browser.CloseAsync();
@@ -155,7 +168,13 @@ public static class Launcher
             return new R0BrowserInstance(playwright, attached, external);
         }
 
-        Session session = await Session.PrepareAsync(settings, cancellationToken);
+        Session session;
+        try { session = await Session.PrepareAsync(settings, cancellationToken); }
+        catch
+        {
+            playwright.Dispose();
+            throw;
+        }
         IBrowser browser;
         try
         {

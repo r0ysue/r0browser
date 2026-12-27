@@ -273,7 +273,7 @@ export function defaultFingerprintPlatform() {
  *
  * Unlike the Python launcher this one cannot read the account of the desktop
  * client (its tokens are protected by the Windows data protection API), so a
- * sampled fingerprint needs an `account` from `cloudLogin()`.
+ * sampled fingerprint uses the launch key or an explicit cloud account.
  */
 export async function resolveFingerprint({
   fingerprint = null,
@@ -337,7 +337,7 @@ export async function resolveFingerprint({
   } catch (exc) {
     throw new FingerprintError(
       `云端未能生成指纹：${exc.message}。` +
-        '云端采样需要已登录的账号会话（R0_API_KEY 只授权内核租约，不授权指纹生成）；' +
+        '请检查 R0_API_KEY 或登录账号的授权。' +
         `可改用 fingerprint=<指纹配置 JSON 路径或对象>，或设置 ${ENV_FINGERPRINT}。`
     );
   }

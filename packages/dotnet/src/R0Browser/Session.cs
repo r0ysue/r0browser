@@ -514,6 +514,7 @@ public sealed class Session
             },
             cancellationToken);
 
+        if (account == null && options.Cloud) account = CloudAccount.ForApiKey(key);
         FingerprintSource source = await global::R0Browser.Fingerprint.ResolveAsync(
             new FingerprintRequest
             {
@@ -757,6 +758,8 @@ public sealed class Session
                 // A page that could not be read says nothing, so the next tab is tried.
             }
             if (DateTime.UtcNow >= deadline) break;
+            if (attempt < attempts && settleMs > 0)
+                await Task.Delay(Math.Clamp((int)(deadline - DateTime.UtcNow).TotalMilliseconds, 0, settleMs));
         }
         await ClosePagesAsync(pages.Take(Math.Max(0, pages.Count - 1)));
         return new FingerprintResult(

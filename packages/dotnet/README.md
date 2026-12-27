@@ -10,17 +10,13 @@ dotnet add package R0Browser
 using System;
 using R0Browser;
 
-var account = await CloudLogin.LoginAsync(
-    Environment.GetEnvironmentVariable("R0_EMAIL")!,
-    Environment.GetEnvironmentVariable("R0_PASSWORD")!);
-await using var browser = await Launcher.LaunchAsync(new LaunchOptions { Account = account });
+await using var browser = await Launcher.LaunchAsync();
 var page = await browser.NewPageAsync();
 await page.GotoAsync("https://example.com");
 Console.WriteLine(await page.TitleAsync());
 ```
 
-Supply `R0_EMAIL` and `R0_PASSWORD` through a secret store. Sign-in and browser
-launch require a valid account and network access. Windows x64 can install a
+Set `R0_API_KEY` through a secret store before starting the script. Set `R0_REGION=global` for the international service. Windows x64 can install a
 missing engine on first use. The SDK checks the CLI in the default per-user
 Setup directory, then the shared Node.js and .NET cache. If neither matches
 the pinned runtime, it fetches the portable ZIP and verifies its SHA-256.
@@ -84,11 +80,11 @@ R0BrowserInstance browser = await Launcher.ConnectAsync("http://127.0.0.1:9333")
 
 1. `LaunchOptions.Fingerprint`（`JsonObject`）或 `LaunchOptions.FingerprintPath`（JSON 文件）
 2. 环境变量 `R0BROWSER_FINGERPRINT_CONFIG`（JSON 文件路径）
-3. 云端采样（需要已登录的账号会话，见下）
+3. 云端采样（使用启动密钥或传入的云端账号）
 4. 模板快照（`Platform = "linux"` / `"android"` 时）
 
-Windows 与 macOS 的指纹由云端采样生成；`R0_API_KEY` 只授权内核租约，**不授权**指纹
-生成接口，所以采样必须有会话。
+配置 `R0_API_KEY` 后即可直接启动。SDK 用密钥换取短期授权，本地只保存设备标识，不写入密钥或令牌。
+
 
 ## 云端账号
 
@@ -171,7 +167,7 @@ new LaunchOptions
 
 | 名称 | 作用 |
 | --- | --- |
-| `R0_API_KEY` | 内核租约用的 API Key（参数 `ApiKey` 优先） |
+| `R0_API_KEY` | 启动和云端配置所需的 API Key（参数 `ApiKey` 优先） |
 | `R0BROWSER_FINGERPRINT_CONFIG` | 指纹配置 JSON 文件 |
 | `R0BROWSER_PLATFORM` | 采样平台 |
 | `R0BROWSER_CDP_URL` / `R0BROWSER_CDP_HOST` / `R0BROWSER_CDP_PORT` | DevTools 端点 |

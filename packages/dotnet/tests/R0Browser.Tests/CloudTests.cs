@@ -30,6 +30,40 @@ public sealed class CloudTests : IDisposable
 
     private readonly List<string> _directories = new List<string>();
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task LaunchKey_StoresOnlyDeviceAndChecksAvailableConnections(int active)
+    {
+        const string exchange = "/api/v1/auth/cli/key-exchange";
+        var router = new Router()
+            .On(exchange, HttpStatusCode.OK, "{\"scope\":\"browser\",\"access_token\":\"preview\"}")
+            .On("/api/v1/me/entitlement", HttpStatusCode.OK,
+                "{\"total_instances\":1,\"active_connections\":" + active + "}")
+            .On(PreviewPath, HttpStatusCode.OK, "{\"fingerprint_config\":{}}");
+        var handler = new FakeHandler(router.Respond);
+        string directory = NewDirectory();
+        var account = CloudAccount.ForApiKey("test-key", directory, new HttpClient(handler));
+        var task = account.FingerprintPreviewAsync(new CloudFingerprintRequest());
+        if (active == 0)
+        {
+            Assert.NotNull((await task).FingerprintConfig);
+            Assert.Equal("Bearer preview", Assert.Single(handler.Where(PreviewPath)).Authorization);
+        }
+        else
+        {
+            var failure = await Assert.ThrowsAsync<CloudException>(() => task);
+            Assert.Contains("CONNECTION_LIMIT_REACHED", failure.Message);
+            Assert.Empty(handler.Where(PreviewPath));
+        }
+        var body = JsonNode.Parse(Assert.Single(handler.Where(exchange)).Body!)!.AsObject();
+        Assert.Equal("test-key", body["api_key"]!.GetValue<string>());
+        string file = Assert.Single(Directory.GetFiles(directory));
+        Assert.Equal("sdk-installation.id", Path.GetFileName(file));
+        Assert.Equal(body["installation_id"]!.GetValue<string>(), File.ReadAllText(file));
+        Assert.False(account.Authenticated);
+    }
+
     public void Dispose()
     {
         foreach (string directory in _directories)

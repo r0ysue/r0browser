@@ -20,7 +20,7 @@ Use the standalone CLI on **Windows x64 or Linux x86_64**. Each profile keeps it
 
 [Windows setup](CLI.md#windows) · [Linux setup](CLI.md#linux) · [First run](CLI.md#first-run) · [CLI reference](CLI.md#command-reference)
 
-**[Download CLI 0.3.3](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.3-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.3-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.3-linux-x64.tar.gz)
+**[Download CLI 0.3.4](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.4-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.4-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.4-linux-x64.tar.gz)
 
 Open a new PowerShell window after installing on Windows. Linux requires x86_64 with glibc 2.28 or later. The CLI bundles its runtime, so you can skip Python, compilers and the desktop Manager. The Windows installer is unsigned. [Verify SHA-256 before installation](CLI.md), then run the following checks.
 

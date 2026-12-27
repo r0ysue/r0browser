@@ -864,7 +864,39 @@ class CloudAccount:
             'fingerprint_config': result.get('fingerprint_config'),
         }
 
-    def fingerprint_preview(self, config):
+    def _sdk_access_token(self, api_key):
+        """Exchange a key for one SDK launch, without touching Manager/CLI sessions."""
+        # All SDKs publish the same UUID atomically, even on concurrent first runs.
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        identity = self.data_dir / 'sdk-installation.id'
+        if not identity.exists():
+            installation = str(uuid.uuid4())
+            tmp = identity.with_suffix('.' + installation + '.tmp')
+            try:
+                tmp.write_text(installation, encoding='ascii')
+                os.link(tmp, identity)
+            except FileExistsError:
+                pass
+            finally:
+                tmp.unlink(missing_ok=True)
+        body = {
+            'api_key': api_key,
+            'installation_id': str(uuid.UUID(identity.read_text(encoding='ascii').strip())),
+            'name': platform.node()[:100] or DEVICE_NAME,
+            'platform': KERNEL_PLATFORM_ID,
+        }
+        grant = self.http('auth/cli/key-exchange', body)
+        token = grant.get('access_token') if isinstance(grant, dict) else None
+        if not token or grant.get('scope') != 'browser':
+            raise ValueError('云端未返回有效的浏览器授权')
+        # Lease admission stays with the kernel. Catch a full workspace early.
+        seats = normalize_seats(self.http(SEAT_SOURCE, token=token))
+        active, limit = seats['active_connections'], seats['limit']
+        if active is not None and limit is not None and 0 < limit <= active:
+            raise ValueError('CONNECTION_LIMIT_REACHED')
+        return token
+
+    def fingerprint_preview(self, config, *, api_key=None):
         """Build a sampled fingerprint for an environment that is already there.
 
         The sampled generator has no second reservation, because a reservation
@@ -876,7 +908,8 @@ class CloudAccount:
         """
         if not self.required:
             return self.fingerprint_generate(config)
-        self.ensure_device()
+        if not api_key:
+            self.ensure_device()
         languages = [
             value.strip()
             for value in str(config.get('language') or '').split(',')
@@ -892,7 +925,11 @@ class CloudAccount:
         template = str(config.get('fingerprint_template_id') or '').strip()
         if template:
             body['fingerprint_template_id'] = template
-        result = self.authenticated('client/fingerprints/generate-v3', body)
+        endpoint = 'client/fingerprints/generate-v3'
+        if api_key:
+            result = self.http(endpoint, body, self._sdk_access_token(api_key))
+        else:
+            result = self.authenticated(endpoint, body)
         if not isinstance(result, dict):
             raise ValueError('服务端未返回有效的浏览器指纹配置')
         # The answer of the preview names the generator differently from the

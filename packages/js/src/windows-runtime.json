@@ -1,11 +1,11 @@
 {
-  "file": "r0browser-cli-0.3.3-windows-x64.zip",
-  "sha256": "35d30deee2966e93bee5885452962ce4d33d59c035fac82530543818764ea971",
+  "file": "r0browser-cli-0.3.4-windows-x64.zip",
+  "sha256": "9c490897bc261c1bea0b78228883bdc5935de7309b9db87971752435b6239e11",
   "checks": {
-    "r0browser.exe": "8a5fd495265fd505f4db76ce97ca5bca3268b34b44fc034ca8f616238cebacb3",
-    "_internal/VERSION": "7c3850b28d57f77292b6d8e9fe00998daf5823523e40e97a51c79279055cf0a2",
+    "r0browser.exe": "cb7293432e8f2ef2f1b4685f446e0642c790e38b9fec085f6907ae28218deb67",
+    "_internal/VERSION": "b8fb78a7b353142bde1fe524a8b70177586d0a5d2ee980215841e2a4798f6c1b",
     "_internal/python311.dll": "0817a2a657a24c0d5fbb60df56960f42fc66b3039d522ec952dab83e2d869364",
-    "_internal/r0browser_manager/server.cp311-win_amd64.pyd": "2e0349333bbc4cd217c05fa6ec2dbe08f1ed6f04876421cb3bd28ce5ae2855c8",
-    "_internal/r0browser_manager/kernel_manager.cp311-win_amd64.pyd": "3bfb56f18a49a6afa4b550f31a5ef6bc03a2bdc97877f35ee49d0625d37d8e6e"
+    "_internal/r0browser_manager/server.cp311-win_amd64.pyd": "6ee60a68c57f79d69ca4c6d077cfe14b49d7d334e91c1f01a22c0677a1e78f9b",
+    "_internal/r0browser_manager/kernel_manager.cp311-win_amd64.pyd": "d37b2ee5e1744b86c9b1442194f5c567a4d5b09089cd8fbfe5e0571184a378b2"
   }
 }

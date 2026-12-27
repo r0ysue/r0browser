@@ -59,6 +59,39 @@ function fakeFetch(routes) {
 const TOKENS = { access_token: 'access-1', refresh_token: 'refresh-1' };
 const DEVICE = { access_token: 'access-2', refresh_token: 'refresh-2' };
 
+test('launch key uses a browser grant, a stable SDK device and no stored secrets', async (t) => {
+  let active = 0;
+  const account = accountWith({
+    'auth/cli/key-exchange': () => ({ body: { access_token: 'preview', scope: 'browser' } }),
+    'me/entitlement': () => ({ body: { total_instances: 1, active_connections: active } }),
+    'client/fingerprints/generate-v3': () => ({ body: { fingerprint_config: { sample: true } } }),
+  });
+  t.after(() => fs.rmSync(account.dataDir, { recursive: true, force: true }));
+  const preview = await account.fingerprintPreview({}, 'test-key');
+  assert.deepEqual(preview.fingerprint_config, { sample: true });
+  active = 1;
+  await assert.rejects(account.fingerprintPreview({}, 'test-key'), /CONNECTION_LIMIT_REACHED/);
+  const calls = account.fetchImpl.calls;
+  assert.equal(calls.length, 5);
+  assert.equal(calls[0].body.api_key, 'test-key');
+  assert.equal(calls[0].body.installation_id, calls[3].body.installation_id);
+  assert.equal(calls[1].auth, 'Bearer preview');
+  assert.equal(calls[2].auth, 'Bearer preview');
+  assert.equal(calls[2].body.api_key, undefined);
+  assert.deepEqual(fs.readdirSync(account.dataDir), ['sdk-installation.id']);
+  assert.equal(fs.readFileSync(path.join(account.dataDir, 'sdk-installation.id'), 'utf8'), calls[0].body.installation_id);
+  assert.equal(account.tokens, null);
+});
+
+test('invalid key grants never reach the preview endpoint', async (t) => {
+  const account = accountWith({
+    'auth/cli/key-exchange': () => ({ body: { access_token: 'wrong-scope' } }),
+  });
+  t.after(() => fs.rmSync(account.dataDir, { recursive: true, force: true }));
+  await assert.rejects(account.fingerprintPreview({}, 'test-key'), CloudError);
+  assert.equal(account.fetchImpl.calls.length, 1);
+});
+
 function accountWith(routes, options = {}) {
   return new CloudAccount({
     dataDir: options.dataDir || tempDir(),

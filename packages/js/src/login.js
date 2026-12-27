@@ -37,7 +37,7 @@ export async function cloudLogin({
   if (!usedEmail || !usedPassword) {
     throw new ApiKeyError(
       `登录云端需要邮箱和密码（参数 email/password 或环境变量 ${ENV_EMAIL}、${ENV_PASSWORD}）。` +
-        '没有云端账号时，请改用 apiKey + fingerprint=<指纹配置文件>。'
+        '已有 API Key 时，设置 R0_API_KEY 并直接调用 launch()。'
     );
   }
   const directory = accountDir

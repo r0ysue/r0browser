@@ -1673,7 +1673,10 @@ class KernelManager:
         # Windows may briefly lock freshly extracted executables/directories.
         # Retry only access/sharing failures; keep the atomic rename and a hard
         # bound, preserving the verified ZIP instead of starting another download.
-        for attempt in range(8):
+        # A second copy can still be in use after a long Windows file scan.
+        # Give that verified sibling up to 30 seconds before declaring failure.
+        attempts = 32 if IS_WINDOWS and operation == 'publish' and source.suffix == '.ready' else 8
+        for attempt in range(attempts):
             try:
                 source.replace(target)
                 return
@@ -1684,7 +1687,7 @@ class KernelManager:
                     # POSIX reports a non-empty target directory as ENOTEMPTY.
                     or getattr(exc, 'errno', None) in (errno.ENOTEMPTY, errno.EACCES, errno.EBUSY)
                 )
-                if not transient or attempt == 7:
+                if not transient or attempt + 1 == attempts:
                     raise
                 delay = min(0.15 * (2**attempt), 1.0)
                 self._log(

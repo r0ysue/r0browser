@@ -10,21 +10,19 @@ npm install r0browser playwright-core
 ```
 
 ```js
-import { cloudLogin, launch } from 'r0browser';
+import { launch } from "r0browser";
 
-const account = await cloudLogin();
-const browser = await launch({ account });
+const browser = await launch();
 try {
   const page = await browser.newPage();
-  await page.goto('https://example.com');
+  await page.goto("https://example.com");
   console.log(await page.title());
 } finally {
   await browser.close();
 }
 ```
 
-Supply `R0_EMAIL` and `R0_PASSWORD` through a secret store. Sign-in and browser
-launch require a valid account and network access. Windows x64 can install a
+Set `R0_API_KEY` through a secret store before starting the script. Set `R0_REGION=global` for the international service. Windows x64 can install a
 missing engine on first use. The SDK checks the CLI in the default per-user
 Setup directory, then the shared Node.js and .NET cache. If neither matches
 the pinned runtime, it fetches the portable ZIP and verifies its SHA-256.
@@ -106,17 +104,16 @@ const browser = await connect({ cdpUrl: 'http://127.0.0.1:9333' });
 
 1. 参数 `fingerprint`（对象，或 JSON 文件路径）
 2. 环境变量 `R0BROWSER_FINGERPRINT_CONFIG`（JSON 文件路径）
-3. 云端采样（需要已登录的账号会话，见下）
+3. 云端采样（使用启动密钥或传入的云端账号）
 4. 模板快照（`platform: 'linux'` / `'android'` 时）
 
-Windows 与 macOS 的指纹由云端采样生成；`R0_API_KEY` 只授权内核租约，**不授权**指纹
-生成接口，所以采样必须有会话。默认平台随宿主：Windows → `windows`、macOS → `macos`、
+配置 `R0_API_KEY` 后即可直接启动。SDK 用密钥换取短期授权，本地只保存设备标识，不写入密钥或令牌。
+默认平台随宿主：Windows → `windows`、macOS → `macos`、
 Linux → `windows`（云端只采样桌面平台，自动化服务器要的通常就是 Windows 指纹）。
 
 ## 云端账号
 
-本包**读不到**桌面管理器的账号文件（它的令牌由 Windows 数据保护 API 加密），所以
-云端采样要么显式登录，要么改用 `apiKey` + `fingerprint`：
+也可以显式登录并传入账号。SDK 不读取桌面管理器的登录令牌。
 
 ```js
 import { cloudLogin, launch } from 'r0browser';
@@ -160,7 +157,7 @@ await launch({
 
 | 名称 | 作用 |
 | --- | --- |
-| `R0_API_KEY` | 内核租约用的 API Key（参数 `apiKey` 优先） |
+| `R0_API_KEY` | 启动和云端配置所需的 API Key（参数 `apiKey` 优先） |
 | `R0BROWSER_FINGERPRINT_CONFIG` | 指纹配置 JSON 文件 |
 | `R0BROWSER_PLATFORM` | 采样平台 |
 | `R0BROWSER_CDP_URL` / `R0BROWSER_CDP_HOST` / `R0BROWSER_CDP_PORT` | DevTools 端点 |

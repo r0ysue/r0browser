@@ -31,7 +31,8 @@ import {
 import { resolveKernel, VERSION_RE } from './kernel.js';
 import { KernelNotFoundError } from './errors.js';
 import { installKernel } from './runtime.js';
-import { IS_LINUX } from './paths.js';
+import { DATA, IS_LINUX } from './paths.js';
+import { CloudAccount } from './cloud.js';
 import { ProxyChain } from './proxychain.js';
 
 /** What a launch asks for when the caller names nothing. */
@@ -55,6 +56,7 @@ export const LAUNCH_DEFAULTS = {
   apiKey: null,
   kernel: null,
   kernelVersion: null,
+  download: true,
   userDataDir: null,
   workerId: 1,
   args: [],
@@ -235,8 +237,14 @@ export class Session {
     this.process = null;
     if (child && child.exitCode === null && child.signalCode === null) {
       const exited = new Promise((resolve) => child.once('exit', resolve));
+      // Give Browser.close a chance to flush the profile before SIGTERM.
+      let grace;
+      await Promise.race([exited, new Promise((resolve) => {
+        grace = setTimeout(resolve, 3000);
+      })]);
+      clearTimeout(grace);
       try {
-        child.kill('SIGTERM');
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
       } catch {
         // The process is gone already.
       }
@@ -295,7 +303,10 @@ export async function prepare(options = {}) {
     seed: settings.seed,
     kernelVersion: version,
     cloud: settings.cloud,
-    account: settings.account,
+    account: settings.account ?? (settings.cloud ? {
+      // Construct the account only when a preview is actually requested.
+      fingerprintPreview: (config) => new CloudAccount({ dataDir: DATA }).fingerprintPreview(config, key),
+    } : null),
   });
   const config = buildFingerprintConfig(raw, {
     timezone: settings.timezone,
@@ -450,6 +461,7 @@ export async function ensureFingerprint({
       // A page that could not be read says nothing, so the next tab is tried.
     }
     if (Date.now() >= deadline) break;
+    if (attempt < attempts && settle > 0) await sleep(Math.min(settle, deadline - Date.now()));
   }
   await closePages(pages.slice(0, -1));
   return {

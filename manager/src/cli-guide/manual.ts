@@ -47,8 +47,8 @@ export function chapters(english: boolean, platform: Platform, agentPrompt: stri
       topic(
         tr("确认路径和版本", "Check your installation"),
         tr(
-          "本指南适用于 CLI 0.3.3。第一条命令应显示版本号。doctor 默认检查本机运行环境，不能证明套餐有效。",
-          "These examples target CLI 0.3.3. The first command should print a version. The default doctor checks local prerequisites only. Check plan access separately.",
+          "本指南适用于 CLI 0.3.4。第一条命令应显示版本号。doctor 默认检查本机运行环境，不能证明套餐有效。",
+          "These examples target CLI 0.3.4. The first command should print a version. The default doctor checks local prerequisites only. Check plan access separately.",
         ),
         "r0browser --version",
         "r0browser doctor --json",
@@ -153,8 +153,8 @@ export function chapters(english: boolean, platform: Platform, agentPrompt: stri
       topic(
         tr("自动发现命令和参数", "Discover commands and flags"),
         tr(
-          "agent 只读检查授权、内核和可用操作。查看 auth.state、runtime.kernel、operations 和 next。0.3.3 提供 4 项环境操作和 10 项浏览器操作。describe 接受点分名称并返回输入要求及示例。",
-          "agent reports authorization, kernel and available actions without launching a browser. Inspect auth.state, runtime.kernel, operations and next. Version 0.3.3 offers four profile and ten browser operations. Pass a dotted name to describe for requirements and examples.",
+          "agent 只读检查授权、内核和可用操作。查看 auth.state、runtime.kernel、operations 和 next。0.3.4 提供 4 项环境操作和 10 项浏览器操作。describe 接受点分名称并返回输入要求及示例。",
+          "agent reports authorization, kernel and available actions without launching a browser. Inspect auth.state, runtime.kernel, operations and next. Version 0.3.4 offers four profile and ten browser operations. Pass a dotted name to describe for requirements and examples.",
         ),
         "r0browser agent --json",
         "r0browser agent describe browser.click --json",

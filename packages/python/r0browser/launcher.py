@@ -200,7 +200,7 @@ def cloud_login(email=None, password=None, *, account_dir=None):
     if not email or not password:
         raise ApiKeyError(
             '登录云端需要邮箱和密码（参数 email/password 或环境变量 %s、%s）。'
-            '没有云端账号时，请改用 api_key + fingerprint=<指纹配置文件>。'
+            '已有 API Key 时，设置 R0_API_KEY 并直接调用 launch()。'
             % (ENV_EMAIL, ENV_PASSWORD)
         )
     modules = _modules()
@@ -674,6 +674,7 @@ def resolve_fingerprint(
     kernel_version='',
     cloud=True,
     account=None,
+    api_key=None,
 ):
     """Return ``(raw_config, source)`` before the local post-processing.
 
@@ -709,8 +710,11 @@ def resolve_fingerprint(
             'Windows 与 macOS 的指纹由云端采样生成，已关闭云端（cloud=False）。'
             '请传入 fingerprint=<指纹配置 JSON 路径或字典>，或设置 %s。' % ENV_FINGERPRINT
         )
+    auth = {}
     if account is None:
         account = _account(cloud_enabled=True)
+        if api_key:
+            auth['api_key'] = api_key
     try:
         preview = account.fingerprint_preview(
             {
@@ -719,12 +723,13 @@ def resolve_fingerprint(
                 'fingerprint': seed,
                 'timezone': timezone,
                 'language': language,
-            }
+            },
+            **auth,
         )
     except Exception as exc:
         raise FingerprintError(
             '云端未能生成指纹：%s。'
-            '云端采样需要已登录的账号会话（%s 只授权内核租约，不授权指纹生成）；'
+            '请检查 %s 或登录账号的授权。'
             '可改用 fingerprint=<指纹配置 JSON 路径或字典>，或设置 %s。'
             % (exc, ENV_API_KEY, ENV_FINGERPRINT)
         ) from None
@@ -999,6 +1004,8 @@ def _ensure_fingerprint_sync(context, wanted, url, attempts, timeout, settle):
             pass
         if time.monotonic() >= deadline:
             break
+        if attempt < int(attempts) and settle > 0:
+            time.sleep(min(settle, max(0, deadline - time.monotonic())))
     _close_pages(pages[:-1])
     return (pages[-1] if pages else None), len(pages), False
 
@@ -1030,6 +1037,8 @@ async def _ensure_fingerprint_async(context, wanted, url, attempts, timeout, set
             pass
         if time.monotonic() >= deadline:
             break
+        if attempt < int(attempts) and settle > 0:
+            await asyncio.sleep(min(settle, max(0, deadline - time.monotonic())))
     for extra in pages[:-1]:
         try:
             await extra.close()
@@ -1195,12 +1204,6 @@ def _prepare(
         kernel=kernel, version=kernel_version, download=download, cloud=cloud, account=account
     )
     key, key_source = resolve_api_key(api_key=api_key, cloud=cloud, account=account)
-    if account is None and cloud:
-        try:
-            account = _account(cloud_enabled=True)
-        except Exception:
-            account = None
-
     raw, fingerprint_source = resolve_fingerprint(
         fingerprint,
         platform=platform,
@@ -1210,6 +1213,7 @@ def _prepare(
         kernel_version=resolved_version,
         cloud=cloud,
         account=account,
+        api_key=key if key_source != 'account' else None,
     )
     config = build_fingerprint_config(
         raw,
@@ -1400,6 +1404,13 @@ class R0Browser:
         if self._closed:
             return
         self._closed = True
+        # Closing a Playwright CDP connection alone only disconnects the driver.
+        if self._session.process is not None:
+            try:
+                self._browser.new_browser_cdp_session().send('Browser.close')
+                self._session.process.wait(timeout=3)
+            except Exception:
+                pass
         try:
             self._browser.close()
         except Exception:
@@ -1447,6 +1458,15 @@ class AsyncR0Browser(R0Browser):
         if self._closed:
             return
         self._closed = True
+        if self._session.process is not None:
+            import asyncio
+
+            try:
+                cdp = await self._browser.new_browser_cdp_session()
+                await asyncio.wait_for(cdp.send('Browser.close'), timeout=3)
+                await asyncio.to_thread(self._session.process.wait, timeout=3)
+            except Exception:
+                pass
         try:
             await self._browser.close()
         except Exception:

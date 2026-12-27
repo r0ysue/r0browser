@@ -125,6 +125,14 @@ export class R0Browser {
   async close({ removeProfileDir = false } = {}) {
     if (this._closed) return;
     this._closed = true;
+    if (this._session.process) {
+      try {
+        const cdp = await this._browser.newBrowserCDPSession();
+        await cdp.send('Browser.close');
+      } catch {
+        // The kernel may already have closed the connection.
+      }
+    }
     try {
       await this._browser.close();
     } catch {
