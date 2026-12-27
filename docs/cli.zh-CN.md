@@ -1,6 +1,6 @@
 # R0Browser CLI 使用指南
 
-[项目首页](../README.md) · [English](../CLI.md) · [Windows](#windows) · [Linux](#linux) · [首次运行](#首次运行) · [AI & 自动化](#ai-automation) · [命令速查](#命令速查) · [排错](#排错)
+[中文首页](../README.zh-CN.md) · [English](../CLI.md) · [Windows](#windows) · [Linux](#linux) · [首次运行](#首次运行) · [AI & 自动化](#ai-automation) · [命令速查](#命令速查) · [排错](#排错)
 
 CLI 0.3.4 可以单独使用，也可以和桌面管理器共用环境。可先安装官网版并离线自检，再配置授权并下载浏览器内核。只运行命令行无需安装 Node.js、.NET 或桌面版。
 
@@ -350,7 +350,7 @@ r0browser env export --ids ID --json
 | 登录与诊断 | `login`、`init`、`doctor`、`doctor --full`、`status --quick` | `status` 与 `info` 是同一入口，完整检查需要联网 |
 | 账号 | `account info`、`account mode get`、`account trial` | 使用自己的账号。注册、发送验证码、重置密码会产生真实操作 |
 | 环境 | `env list`、`env create`、`env show`、`env edit`、`env start`、`env stop` | `list`、`start`、`stop` 也可以作为顶层命令 |
-| 浏览器连接 | `env show ID --cdp` | 读取运行中的本机 CDP 地址，详见 [Python 示例](../README.md#用-python-查看已打开的标签页) |
+| 浏览器连接 | `env show ID --cdp` | 读取运行中的本机 CDP 地址，详见 [Python 示例](../README.zh-CN.md#用-python-查看已打开的标签页) |
 | 环境维护 | `env check`、`env export`、`env import`、`env copy`、`env delete` | 复制或导入会新增环境，删除会改变实例占用 |
 | 分组与代理 | `group list`、`proxy list`、`proxy sites`、`proxy check --help` | 检查代理与保存代理是两个操作 |
 | 浏览器内核 | `kernel list`、`kernel check`、`install`、`update` | `install` 选推荐稳定版，`update` 选最新稳定版 |

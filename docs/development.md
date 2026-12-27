@@ -38,7 +38,7 @@ $python = '.\.venv311\Scripts\python.exe'
 & $python -m r0browser list
 ```
 
-第一条检查命令离线运行，输出里的 `"ok": true` 表示运行时和 Playwright 可用。列表为空时，请先在同一数据目录的管理器中创建并打开环境。要运行[首页示例](../README.md#用-python-查看已打开的标签页)，把下面的 `ID` 换成列表中的环境编号，将 Python 示例保存为本地文件 `tabs.py`。脚本询问地址时粘贴命令给出的 CDP 地址。
+第一条检查命令离线运行，输出里的 `"ok": true` 表示运行时和 Playwright 可用。列表为空时，请先在同一数据目录的管理器中创建并打开环境。要运行[首页示例](../README.zh-CN.md#用-python-查看已打开的标签页)，把下面的 `ID` 换成列表中的环境编号，将 Python 示例保存为本地文件 `tabs.py`。脚本询问地址时粘贴命令给出的 CDP 地址。
 
 ```powershell
 & $python -m r0browser env show ID --cdp

@@ -1,50 +1,48 @@
 <p align="center">
-  <img src="docs/assets/readme-banner.svg" width="100%" alt="R0Browser · 桌面管理器、CLI、SDK 与 AI 自动化">
+  <img src="docs/assets/readme-banner.svg" width="100%" alt="R0Browser · Desktop Manager, CLI, SDKs and AI agents">
 </p>
 
 <p align="center">
-  <strong>同一个网站，多个账号，各自保持登录。</strong><br>
-  R0Browser 为每个环境单独保存 Cookie、网站数据和指纹配置，支持 Playwright 和 Puppeteer。
+  <strong>Stay signed in to multiple accounts on the same site.</strong><br>
+  Each R0Browser profile keeps its own cookies, site data and fingerprint settings. Use it with Playwright or Puppeteer.
 </p>
 
 <p align="center">
-  <a href="https://www.r0browser.com/download"><strong>下载桌面版</strong></a> ·
-  <a href="#快速入门"><strong>快速入门</strong></a> ·
-  <a href="#cli-快速上手">CLI</a> ·
-  <a href="#用-python-查看已打开的标签页">SDK</a> ·
-  <a href="#接入本地-ai-助手">AI 助手</a> ·
-  <a href="README.en.md">English</a>
+  <a href="https://global.r0browser.com/download"><strong>Download</strong></a> ·
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#cli-quick-start">CLI</a> ·
+  <a href="#read-open-tabs-with-python">SDKs</a> ·
+  <a href="#connect-a-local-ai-assistant">AI</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-## 快速入门
+## Quick start
 
-用一个叫 `Demo` 的环境打开 [R0Browser CLI 介绍页](https://www.r0browser.com/cli)，再用书签验证数据能否保留。可以用桌面版，也可以[直接用 CLI](#cli-快速上手)。启动浏览器需要联网和有效授权，每个新环境占用一个名额。
+Open the [R0Browser CLI page](https://global.r0browser.com/cli) in a profile called `Demo`, save a bookmark and find it again after a restart. Use the desktop app or [start with the CLI](#cli-quick-start). Launching a browser requires internet access and an active plan. Each new profile uses one slot.
 
-<a id="桌面管理器"></a>
+### Desktop Manager
 
-### 用桌面版打开第一个网页
-
-1. **安装并登录。** 从[官网下载](https://www.r0browser.com/download) Windows、macOS 或 Linux 版。打开管理器，登录后进入 **浏览器环境**。
-2. **新建环境。** 点击 **新建环境**，名称填 `Demo`。在 **高级设置 → 启动网址** 填入 `https://www.r0browser.com/cli`，点击 **创建并打开**。首次启动如提示需要内核，点击 **下载并安装**，完成后窗口会自动打开。
-3. **找回书签。** 将打开的页面加入书签，命名为 `Demo 书签`。关闭窗口，等环境显示 **已停止**，再点击同一行的 **打开**。在书签管理器里能搜到 `Demo 书签`，就说明复用了原来的环境。
+1. **Install and sign in.** [Download Manager](https://global.r0browser.com/download) for Windows, macOS or Linux. Choose your region on the sign-in screen, sign in and open **Browser profiles**.
+2. **Create a profile.** Click **New profile** and name it `Demo`. Under **Advanced → Startup URL**, enter `https://global.r0browser.com/cli`. Click **Create and open**. If prompted, choose **Download and install**. The browser opens when the engine is ready.
+3. **Find your bookmark.** Bookmark the page as `Demo bookmark`. Close the window, wait for **Stopped**, then click **Open** on the same row. Search the bookmark manager for `Demo bookmark` to confirm the profile kept your data.
 
 > [!TIP]
-> 再试试两个身份同时登录。在自己的测试商城里，用「买家下单」提交订单，用「商家发货」处理订单。切回买家窗口刷新，就能看到订单状态更新。两个环境各自保持登录，直到网站会话失效。
+> Try both sides of a checkout on your test store. Place an order in a Buyer profile, mark it as shipped in a Seller profile, then refresh the buyer's window. Both accounts stay signed in as long as the site accepts their sessions.
 
 <details>
-<summary><strong>查看桌面演示图</strong> · 买家与商家同时在线</summary>
+<summary><strong>See Manager in action</strong> · Buyer and Seller running side by side</summary>
 
-![管理器演示数据。商城验收分组中的买家和商家环境正在运行，新用户注册环境已停止。](docs/assets/manager-zh.png)
+![R0Browser Manager with sample data. Buyer and Seller are running in the Store QA group. Registration is stopped.](docs/assets/manager-en.png)
 
 </details>
 
-[桌面使用指南](https://www.r0browser.com/docs) · [GitHub 发布记录](https://github.com/r0ysue/r0browser/releases) · [从源码运行](#从源码运行管理器)
+[User guide](https://global.r0browser.com/docs) · [GitHub releases](https://github.com/r0ysue/r0browser/releases) · [Alternative download](https://www.r0browser.com/download) · [Run from source](#run-manager-from-source)
 
-## CLI 快速上手
+## CLI quick start
 
-### 1. 安装并自检
+### 1. Install and check the CLI
 
-在已激活的 **Python 3.11+ 虚拟环境**中运行以下命令，同时安装 [CLI 和 Python SDK](https://pypi.org/project/r0browser/)。
+In an active **Python 3.11+ virtual environment**, install the [CLI and Python SDK](https://pypi.org/project/r0browser/) together.
 
 ```sh
 python -m pip install r0browser
@@ -52,23 +50,23 @@ r0browser --version
 r0browser doctor --json
 ```
 
-看到 `"ok": true` 表示离线自检通过。这一步无需账号，也不会下载内核。
+Look for `"ok": true`. This check runs offline without an account or a browser engine.
 
 <details>
-<summary><strong>没有 Python？</strong> 安装独立 CLI，支持 Windows x64 和 Linux x86_64</summary>
+<summary><strong>No Python?</strong> Use the standalone CLI on Windows x64 or Linux x86_64</summary>
 
-[官网独立安装包](https://www.r0browser.com/download#cli-install)自带运行时。独立 CLI 不包含可供你的脚本导入的 Python SDK。
+The [standalone downloads](https://global.r0browser.com/download#cli-install) bundle the CLI runtime. Install the Python SDK separately to import it in your own scripts.
 
-- **Windows** 按[安装指南](docs/cli.zh-CN.md#windows)核对 SHA-256。安装时勾选添加到 PATH，重新打开 PowerShell。使用便携版时，在解压目录中用 `.\r0browser.exe` 代替 `r0browser`。
-- **Linux** 需要 glibc 2.28 或更高版本。按[安装指南](docs/cli.zh-CN.md#linux)校验、解压并配置 PATH，也可以跟着 [Ubuntu 虚拟机教程](docs/cli-linux-vm.zh-CN.md)操作。
+- **Windows** — [Verify the SHA-256 checksum](CLI.md#windows), select the option to add the CLI to PATH and reopen PowerShell. For the portable ZIP, run `.\r0browser.exe` from the extracted folder instead of `r0browser`.
+- **Linux** — Use x86_64 with glibc 2.28 or later. Follow the [Linux instructions](CLI.md#linux) to verify the archive, extract it and set PATH.
 
-安装后运行上面的最后两条命令。Windows 版 0.3.4 独立安装器未签名。
+Run the last two commands above after installation. The standalone Windows 0.3.4 installer is unsigned.
 
 </details>
 
-### 2. 配置授权并准备内核
+### 2. Authorize the CLI and prepare the engine
 
-在个人中心或管理器的 **AI & 自动化** 中复制 API Key。选择当前终端对应的命令，等提示出现后再粘贴密钥。不要把密钥写进代码、命令历史或聊天记录。
+Copy your API key from your account page or **AI & Automation** in Manager. Run the command for your shell, then paste the key at the prompt. Keep it out of source files, shell history and chats.
 
 **PowerShell**
 
@@ -82,7 +80,7 @@ $env:R0_API_KEY = [Net.NetworkCredential]::new("", (Read-Host "R0_API_KEY" -AsSe
 read -rsp "R0_API_KEY " R0_API_KEY && export R0_API_KEY && echo
 ```
 
-在**同一终端**继续。授权状态应为 `ready`。`init` 会检查授权并按需下载浏览器内核。使用国际站时，先运行 `r0browser account mode set global`。切回国内站用 `r0browser account mode set online`。
+For the international service, first run `r0browser account mode set global`. Use `r0browser account mode set online` for mainland China. Continue in the **same terminal**. Check for a `ready` authorization state. The `init` command downloads the engine if needed.
 
 ```sh
 r0browser auth status --json
@@ -90,101 +88,101 @@ r0browser init
 r0browser list
 ```
 
-### 3. 打开、关闭，再次使用
+### 3. Open, stop and reuse a profile
 
-**仅当列表里没有 `Demo` 时**，运行一次创建命令。已经做过桌面教程却看不到环境时，先[核对数据目录](docs/cli.zh-CN.md#首次运行)。
+Run this command **only if `Demo` is missing**. If you already created it in Manager, [check the data directory](CLI.md#troubleshooting) before creating another one.
 
 ```sh
-r0browser env create --name Demo --url https://www.r0browser.com/cli --no-geo
+r0browser env create --name Demo --url https://global.r0browser.com/cli --no-geo
 ```
 
-打开已停止的 `Demo`。在没有图形桌面的服务器上，下文每次启动都用 `r0browser open Demo --headless`。
+Start the stopped profile. On a server without a desktop, use `r0browser open Demo --headless` each time you launch it.
 
 ```sh
 r0browser open Demo
 r0browser list --status running
 ```
 
-列表中应出现 `Demo`。有窗口时，按[桌面教程](#快速入门)保存书签。把下方的 `ID` 换成列表中该行的**环境编号**，再运行两条命令。`stop` 会等待窗口关闭，`open` 会复用原环境。
+Look for `Demo` in the list. If you have a window, [save the bookmark](#desktop-manager) now. Replace `ID` below with the **profile ID** from that row. The first command waits for the window to close. The second opens the same profile again.
 
 ```sh
 r0browser stop ID --wait
 r0browser open Demo
 ```
 
-[完整 CLI 指南](docs/cli.zh-CN.md) · [命令速查](docs/cli.zh-CN.md#命令速查) · [排查安装和授权问题](docs/cli.zh-CN.md#排错)
+[CLI guide](CLI.md) · [Command reference](CLI.md#command-reference) · [Troubleshooting](CLI.md#troubleshooting)
 
-## 用 Python 查看已打开的标签页
+## Read open tabs with Python
 
-保持 `Demo` 运行，在安装了 Python SDK 的终端里执行 `r0browser env show ID --cdp`。将 `ID` 换成环境编号，复制输出的本机调试地址（CDP），只在本机使用。
+Leave `Demo` running. Replace `ID` with its profile ID and run `r0browser env show ID --cdp` in the terminal where you installed the Python SDK. Copy the local debugging URL (CDP) and keep it private.
 
-将下面的代码保存为 `tabs.py`，运行 `python tabs.py`，按提示粘贴地址。介绍页仍打开时，输出中会有以 `R0Browser CLI` 开头的标题。脚本结束后窗口会保留。
+Save the following as `tabs.py`, run `python tabs.py` and paste the URL at the prompt. If the CLI page is still open, you should see a title starting with `R0Browser CLI`. The browser stays open when the script finishes.
 
 ```python
 from r0browser import connect
 
 url = input("CDP URL: ").strip()
 if not url:
-    raise SystemExit("请先提供运行中环境的 CDP 地址")
+    raise SystemExit("Enter the CDP URL of a running profile")
 
 with connect(cdp_url=url) as browser:
     for page in browser.context().pages:
         print(page.title())
 ```
 
-| SDK | 安装 | 可运行示例 |
+| SDK | Install | Examples |
 | --- | --- | --- |
-| [Python](packages/python/r0browser/) | `python -m pip install r0browser` | [Playwright 同步](examples/python/basic.py) · [异步](examples/python/async_basic.py) |
+| [Python](packages/python/r0browser/) | `python -m pip install r0browser` | [Sync Playwright](examples/python/basic.py) · [Async](examples/python/async_basic.py) |
 | [JavaScript](packages/js/README.md) | `npm install r0browser playwright-core` | [Playwright](examples/js/playwright.mjs) |
 | [JavaScript](packages/js/README.md) | `npm install r0browser puppeteer-core` | [Puppeteer](examples/js/puppeteer.mjs) |
 | [C#](packages/dotnet/README.md) | `dotnet add package R0Browser` | [Playwright for .NET](examples/dotnet/Program.cs) |
 
-已有本机 Chromium 调试地址时，可设置 `R0BROWSER_CDP_URL` 让示例连接现有浏览器。也可以[用 Chrome 运行五个示例](docs/development.md#运行示例和验收)，无需 R0Browser 账号。
+Set `R0BROWSER_CDP_URL` to a local Chromium debugging endpoint to use an existing browser with the examples. After a [full build](docs/development.md#构建三个-sdk), you can also [run all five examples in Chrome](scripts/smoke.py) without an R0Browser account.
 
-## 接入本地 AI 助手
+## Connect a local AI assistant
 
-从配置了 `R0_API_KEY` 的终端启动能执行本机命令的助手。先发一条只读指令，确认它可以使用 CLI。
+Start an assistant that can run local commands from the terminal where you set `R0_API_KEY`. Try a read-only check first.
 
-> 请运行 `r0browser agent --json`，只告诉我授权和浏览器内核是否就绪、支持多少项操作。不要输出密钥，不要创建环境或启动浏览器。
+> Run `r0browser agent --json`. Tell me only whether authorization and the browser engine are ready, and how many actions are available. Keep secrets private. Do not create a profile or launch a browser.
 
-接下来可以让助手使用指定的测试环境。在管理器的 **AI & 自动化** 中可以暂停、接管或结束任务。换对话时先点击 **允许移交**，再复制移交指令。
+Then point the assistant at your chosen test profile. Pause, take over or end tasks under **AI & Automation** in Manager. To continue in a different conversation, approve the handoff and copy the handoff instructions.
 
-[AI 自动化教程](docs/agent-quickstart.zh-CN.md) · [Agent 命令与参数](docs/cli.zh-CN.md#ai-automation)
+[Agent commands and parameters](CLI.md#ai-automation) · [Step-by-step tutorial in Chinese](docs/agent-quickstart.zh-CN.md)
 
-## 浏览器指纹实测
+## Fingerprint results
 
-在**专用测试环境**中运行以下命令，将 `ID` 换成运行中的环境编号。检测会将现有标签页依次导航到 BrowserScan 和 LeakDig。分享截图或报告前请移除 IP 等个人信息。
+Use a **dedicated test profile**. Replace `ID` with its running profile ID. This command navigates an existing tab to BrowserScan and LeakDig. Remove personal details such as IP addresses before sharing screenshots or reports.
 
 ```sh
 r0browser env check ID
 ```
 
-默认显示两站评分。加 `--strict` 后，两站都返回 `100%` 才算通过。使用 `--json` 输出报告，`--output-dir ./reports` 指定截图目录。
+The default output shows both scores. With `--strict`, both sites must report `100%` to pass. Use `--json` for a machine-readable report and `--output-dir ./reports` to choose a screenshot folder.
 
 <details>
-<summary><strong>有窗口与无窗口模式的对照结果</strong> · Windows 单机测试</summary>
+<summary><strong>Headed vs. headless</strong> · Results from one Windows machine</summary>
 
-使用 R0Browser 内核 `154.0.8033.0`，两种模式各运行一次，比较网页读取的值。
+We compared page readings on R0Browser engine `154.0.8033.0`, with one run in each mode.
 
-| 检测项 | 结果 |
+| Reading | Result |
 | --- | --- |
-| 浏览器标识、品牌与操作系统 | 一致 |
-| 屏幕宽高、Canvas、WebGL 与 GPU | 一致 |
-| 语言、时区、音频与语音列表 | 一致 |
-| 设备内存与插件列表 | 一致 |
-| 设备像素比 | 有窗口时随屏幕缩放变化，无窗口时为 1 |
+| User agent, browser brands and operating system | Matched |
+| Screen dimensions, Canvas, WebGL and GPU | Matched |
+| Language, time zone, audio and voice list | Matched |
+| Device memory and plugin list | Matched |
+| Device pixel ratio | Followed display scaling when headed, 1 when headless |
 
-结果仅代表这台机器。第三方评分会随环境和站点规则变化，不能用来推算其他平台的通过率。
+These observations cover one machine. Scores vary with each environment and the rules of each site. They cannot predict pass rates elsewhere.
 
 </details>
 
-[检测当前浏览器](https://www.r0browser.com/tools/browser-fingerprint-test) · [检测逻辑](manager/env_check.py) · [测试用例](manager/test_env_check.py)
+[Check this browser](https://global.r0browser.com/tools/browser-fingerprint-test) · [Implementation](manager/env_check.py) · [Tests](manager/test_env_check.py)
 
-## 从源码运行管理器
+## Run Manager from source
 
-仓库包括 [React 界面](manager/src/)、[Python 本地服务](manager/server.py)、CLI 和三个 SDK。浏览器内核单独下载，登录和授权使用云端服务。
+This repository includes the [React UI](manager/src/), [local Python service](manager/server.py), CLI and three SDKs. The browser engine downloads separately. Sign-in and authorization use R0Browser cloud services.
 
-Windows x64 需要 CPython 3.11、Node.js 22.20 或更高版本及 npm。在 PowerShell 中运行以下命令。
+On Windows x64, install CPython 3.11, Node.js 22.20 or later and npm. In PowerShell, run the following commands.
 
 ```powershell
 git clone https://github.com/r0ysue/r0browser.git
@@ -193,10 +191,10 @@ Set-Location .\r0browser
 .\start-manager.ps1
 ```
 
-启动后，无需登录就能检查登录页和本地服务。源码脚本默认使用独立数据目录。与安装版共享环境前，先核对本机用户、服务模式和[数据目录](docs/cli.zh-CN.md#首次运行)。
+You can check the sign-in screen and local service without an account. The source scripts use a separate data directory by default. To share profiles with an installed copy, match the OS user, service region and [data directory](CLI.md#troubleshooting).
 
-[macOS 与 Linux 启动方式](manager/README.md) · [构建与测试](docs/development.md) · [贡献指南](CONTRIBUTING.md) · [反馈问题](https://github.com/r0ysue/r0browser/issues)
+[macOS and Linux setup (in Chinese)](manager/README.md) · [Build and test (in Chinese)](docs/development.md) · [Contributing (in Chinese)](CONTRIBUTING.md) · [Report an issue](https://github.com/r0ysue/r0browser/issues)
 
-## 许可
+## Licensing
 
-管理器自有代码采用 [MIT 许可](manager/LICENSE)。CLI 和三个 SDK 的自有代码采用专有许可。详见[许可范围](LICENSES.md)、[第三方声明](THIRD_PARTY_NOTICES.md)和[管理器依赖声明](manager/THIRD_PARTY_NOTICES.md)。
+Original Manager code is available under the [MIT License](manager/LICENSE). The CLI and three SDKs retain their proprietary licenses for original code. See [license scope](LICENSES.md), [third-party notices](THIRD_PARTY_NOTICES.md) and [Manager dependencies](manager/THIRD_PARTY_NOTICES.md).
