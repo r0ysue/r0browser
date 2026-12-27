@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 304" width="1280" height="304" role="img" aria-labelledby="title desc">
+  <title id="title">R0Browser</title>
+  <desc id="desc">Two browser profiles with their own avatars, and a terminal running r0browser open.</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2=".25">
+      <stop stop-color="#fff2f7"/>
+      <stop offset=".47" stop-color="#ffe5f1"/>
+      <stop offset="1" stop-color="#e8e2ff"/>
+    </linearGradient>
+    <linearGradient id="logo" x2=".75" y2="1">
+      <stop stop-color="#fbbfd8"/>
+      <stop offset="1" stop-color="#ffe8f2"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".15" y2="1">
+      <stop stop-color="#fff" stop-opacity=".99"/>
+      <stop offset="1" stop-color="#fffbfd" stop-opacity=".85"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1.4" fill="#a984b8" opacity=".28"/>
+    </pattern>
+    <filter id="shadow" x="-30%" y="-50%" width="170%" height="220%">
+      <feDropShadow dx="1" dy="10" stdDeviation="12" flood-color="#6e4579" flood-opacity=".16"/>
+    </filter>
+    <clipPath id="frame"><rect width="1280" height="304" rx="28"/></clipPath>
+    <g id="star">
+      <path d="M0-17C2-4 4-2 17 0 4 2 2 4 0 17-2 4-4 2-17 0-4-2-2-4 0-17"/>
+    </g>
+    <g id="window">
+      <rect width="278" height="170" rx="20" fill="url(#glass)" stroke="#fff" stroke-width="2.5"/>
+      <path d="M1 42H277" stroke="currentColor" stroke-opacity=".23" stroke-width="2"/>
+      <circle cx="23" cy="22" r="5" fill="currentColor"/>
+      <circle cx="40" cy="22" r="5" fill="currentColor" opacity=".64"/>
+      <circle cx="57" cy="22" r="5" fill="currentColor" opacity=".36"/>
+      <rect x="85" y="15" width="170" height="14" rx="7" fill="currentColor" opacity=".13"/>
+      <rect x="132" y="78" width="98" height="13" rx="6.5" fill="currentColor" opacity=".87"/>
+      <rect x="132" y="105" width="118" height="9" rx="4.5" fill="currentColor" opacity=".29"/>
+      <rect x="132" y="127" width="78" height="9" rx="4.5" fill="currentColor" opacity=".29"/>
+    </g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="304" fill="url(#paper)"/>
+    <rect x="637" width="643" height="304" fill="url(#dots)"/>
+    <g transform="translate(65 0) rotate(-16 947 155)" fill="none" stroke="#fff">
+      <ellipse cx="947" cy="155" rx="472" ry="151" stroke-width="2" opacity=".87"/>
+      <ellipse cx="947" cy="155" rx="418" ry="125" stroke-width="1.6" opacity=".68"/>
+      <circle cx="563" cy="67" r="6" fill="#ed77a8" stroke-width="3"/>
+      <circle cx="1192" cy="256" r="6" fill="#a38cf4" stroke-width="3"/>
+    </g>
+    <g transform="translate(69 86) scale(2.25)">
+      <rect width="40" height="40" rx="12" fill="url(#logo)" stroke="#ae5d81" stroke-opacity=".23" stroke-width=".65"/>
+      <path d="M9 28V12h6a4 4 0 0 1 0 8H9m6 0 5 8" fill="none" stroke="#462c3b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="24" y="12" width="8" height="16" rx="4" fill="none" stroke="#462c3b" stroke-width="2.8"/>
+    </g>
+    <text x="183" y="161" fill="#402535" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="90" font-weight="750" letter-spacing="-4.7">R0Browser</text>
+    <g font-family="'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#69465c" letter-spacing="2.5">
+      <text x="74" y="228">MANAGER</text>
+      <text x="241" y="228">CLI</text>
+      <text x="332" y="228">SDK</text>
+      <text x="433" y="228">AI AGENTS</text>
+    </g>
+    <path d="M211 212l-6 18m96-18-6 18m106-18-6 18" stroke="#df6398" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- Two separate sessions, one command line. -->
+    <g filter="url(#shadow)">
+      <g transform="translate(953 23) rotate(8)" color="#9680e3">
+        <use href="#window"/>
+        <circle cx="74" cy="106" r="46" fill="#e5deff"/>
+        <g stroke="#574368" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M55 96C46 66 61 62 68 91Q75 89 81 91C86 59 102 67 94 97Q106 105 101 121C95 138 53 138 46 121Q40 105 55 96Z" fill="white"/>
+          <path d="M62 110v3m23-3v3m-14 4 3 2 3-2" fill="none"/>
+        </g>
+        <path d="M52 119h6m31 0h6" stroke="#f595ba" stroke-width="4.5" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(665 86) rotate(-8)" color="#ea71a6">
+        <use href="#window"/>
+        <circle cx="74" cy="106" r="46" fill="#ffd6e7"/>
+        <g stroke="#5b3945" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M44 107 46 82Q47 75 53 79L66 88Q75 86 82 88L96 79Q102 76 102 83L104 107C112 145 36 145 44 107Z" fill="#ffca8f"/>
+          <path d="M61 108v3m26-3v3m-19 6q3 5 6 0 3 5 6 0M48 115l-9-2m9 8-8 2m61-8 9-2m-9 8 8 2" fill="none"/>
+        </g>
+        <path d="M68 91l1 5m6-5v7m7-7-1 5" stroke="#d68a58" stroke-linecap="round" stroke-width="3.5"/>
+      </g>
+      <g transform="translate(876 210)">
+        <rect width="301" height="63" rx="16" fill="#402c44"/>
+        <path d="m24 24 8 8-8 8" stroke="#ff95be" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="49" y="40" font-family="Consolas, 'Liberation Mono', monospace" font-size="22" font-weight="600" fill="#fff6fb">r0browser <tspan fill="#d5c6ff">open</tspan></text>
+        <rect x="256" y="21" width="11" height="22" rx="2" fill="#ff99c2"/>
+      </g>
+    </g>
+    <use href="#star" transform="translate(630 117) scale(.72)" fill="#ec6fa4"/>
+    <use href="#star" transform="translate(681 48)" fill="#fff"/>
+    <use href="#star" transform="translate(1232 166)" fill="#9d85e5"/>
+    <use href="#star" transform="translate(1213 193) scale(.55)" fill="#fff"/>
+  </g>
+</svg>

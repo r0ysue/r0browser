@@ -1,146 +1,122 @@
-<h1 align="center"><img src="manager/public/favicon.svg" width="36" height="36" alt=""> R0Browser</h1>
-
 <p align="center">
-  <strong>Launch profiles, reuse sessions and check browser fingerprints from the CLI.</strong><br>
-  BrowserScan and LeakDig scores &nbsp;|&nbsp; Headed and headless &nbsp;|&nbsp; Playwright · Puppeteer
+  <img src="docs/assets/readme-banner.svg" width="100%" alt="R0Browser · Desktop Manager, CLI, SDKs and AI agents">
 </p>
 
 <p align="center">
-  <a href="#cli-quick-start"><strong>CLI quick start</strong></a> ·
-  <a href="#fingerprint-results">Fingerprint results</a> ·
-  <a href="#desktop-manager">Manager</a> ·
-  <a href="#connect-a-local-ai-assistant">Agent CLI</a> ·
+  <strong>Stay signed in to two accounts on the same site.</strong><br>
+  Each R0Browser profile keeps its own cookies, site data and fingerprint settings. Use it with Playwright or Puppeteer.
+</p>
+
+<p align="center">
+  <a href="https://global.r0browser.com/download"><strong>Download</strong></a> ·
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#cli-quick-start">CLI</a> ·
   <a href="#read-open-tabs-with-python">SDKs</a> ·
+  <a href="#connect-a-local-ai-assistant">AI</a> ·
   <a href="README.md">简体中文</a>
 </p>
 
+## Quick start
+
+Open the [R0Browser CLI page](https://global.r0browser.com/cli) in a profile called `Demo`, save a bookmark and find it again after a restart. Use the desktop app or [start with the CLI](#cli-quick-start). Launching a browser requires internet access and an active plan. Each new profile uses one slot.
+
+### Desktop Manager
+
+1. **Install and sign in.** [Download Manager](https://global.r0browser.com/download) for Windows, macOS or Linux. Choose your region on the sign-in screen, sign in and open **Browser profiles**.
+2. **Create a profile.** Click **New profile** and name it `Demo`. Under **Advanced → Startup URL**, enter `https://global.r0browser.com/cli`. Click **Create and open**. If prompted, choose **Download and install**. The browser opens when the engine is ready.
+3. **Find your bookmark.** Bookmark the page as `Demo bookmark`. Close the window, wait for **Stopped**, then click **Open** on the same row. Search the bookmark manager for `Demo bookmark` to confirm the profile kept your data.
+
+> [!TIP]
+> Try both sides of a checkout on your test store. Place an order in a Buyer profile, mark it as shipped in a Seller profile, then refresh the buyer's window. Both accounts stay signed in as long as the site accepts their sessions.
+
+<details>
+<summary><strong>See Manager in action</strong> · Buyer and Seller running side by side</summary>
+
+![R0Browser Manager with sample data. Buyer and Seller are running in the Store QA group. Registration is stopped.](docs/assets/manager-en.png)
+
+</details>
+
+[User guide](https://global.r0browser.com/docs) · [GitHub releases](https://github.com/r0ysue/r0browser/releases) · [Alternative download](https://www.r0browser.com/download) · [Run from source](#run-manager-from-source)
+
 ## CLI quick start
 
-Use the standalone CLI on **Windows x64 or Linux x86_64**. Each profile keeps its cookies, site data and browser settings on your computer. Start a profile in a terminal and continue in Manager or a script.
+### 1. Install and check the CLI
 
-[Windows setup](CLI.md#windows) · [Linux setup](CLI.md#linux) · [First run](CLI.md#first-run) · [CLI reference](CLI.md#command-reference)
-
-**[Download CLI 0.3.4](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.4-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.4-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.4-linux-x64.tar.gz)
-
-Open a new PowerShell window after installing on Windows. Linux requires x86_64 with glibc 2.28 or later. The CLI bundles its runtime, so you can skip Python, compilers and the desktop Manager. The Windows installer is unsigned. [Verify SHA-256 before installation](CLI.md), then run the following checks.
+In an active **Python 3.11+ virtual environment**, install the [CLI and Python SDK](https://pypi.org/project/r0browser/) together.
 
 ```sh
+python -m pip install r0browser
 r0browser --version
 r0browser doctor --json
 ```
 
-<details>
-<summary><strong>Windows · Build the CLI and Python SDK from source</strong></summary>
+Look for `"ok": true`. This check runs offline without an account or a browser engine.
 
-Install Git, CPython 3.11 x64, Visual Studio C++ desktop build tools and the Windows SDK. You can also [run from source without a compiler](CLI.md#windows).
+<details>
+<summary><strong>No Python?</strong> Use the standalone CLI on Windows x64 or Linux x86_64</summary>
+
+The [standalone downloads](https://www.r0browser.com/download#cli-install) bundle the CLI runtime. Install the Python SDK separately to import it in your own scripts.
+
+- **Windows** — [Verify the SHA-256 checksum](CLI.md#windows), select the option to add the CLI to PATH and reopen PowerShell. For the portable ZIP, run `.\r0browser.exe` from the extracted folder instead of `r0browser`.
+- **Linux** — Use x86_64 with glibc 2.28 or later. Follow the [Linux instructions](CLI.md#linux) to verify the archive, extract it and set PATH.
+
+Run the last two commands above after installation. The standalone Windows 0.3.4 installer is unsigned.
+
+</details>
+
+### 2. Authorize the CLI and prepare the engine
+
+Copy your API key from your account page or **AI & Automation** in Manager. Run the command for your shell, then paste the key at the prompt. Keep it out of source files, shell history and chats.
+
+**PowerShell**
 
 ```powershell
-git clone https://github.com/r0ysue/r0browser.git
-Set-Location .\r0browser
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
-$env:Path = (Resolve-Path .\.venv\Scripts).Path + ";" + $env:Path
-r0browser --version
-r0browser doctor --json
+$env:R0_API_KEY = [Net.NetworkCredential]::new("", (Read-Host "R0_API_KEY" -AsSecureString)).Password
 ```
 
-</details>
-
-<details>
-<summary><strong>Linux · Build the CLI and Python SDK from source</strong></summary>
-
-On Ubuntu x86_64, install Git, Python 3.11 or later with venv and matching Python development headers, and GCC. Installation was tested on Ubuntu 24.04 with Python 3.12 under WSL 2. You can also [run from source without a compiler](CLI.md#linux).
+**Bash**
 
 ```bash
-git clone https://github.com/r0ysue/r0browser.git
-cd r0browser
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install .
-r0browser --version
-r0browser doctor --json
+read -rsp "R0_API_KEY " R0_API_KEY && export R0_API_KEY && echo
 ```
 
-</details>
-
-When the offline check reports `"ok": true`, set `R0_API_KEY` in the CLI environment and check that `r0browser agent --help` is available. Launching requires a connection and an active plan. The CLI asks before creating your first profile and using a plan slot.
+For the international service, first run `r0browser account mode set global`. Use `r0browser account mode set online` for mainland China. Continue in the **same terminal**. Check for a `ready` authorization state. The `init` command downloads the engine if needed.
 
 ```sh
 r0browser auth status --json
 r0browser init
 r0browser list
-r0browser open
 ```
 
-If you have several profiles, use `r0browser open ID`. On a server without a desktop, use `r0browser open ID --headless` on a stopped profile. Close it with `r0browser stop ID --wait`.
+### 3. Open, stop and reuse a profile
 
-### Fingerprint results
-
-**Check browser fingerprint authenticity on BrowserScan and LeakDig with one command.** The CLI reports each site's score alongside page readings, individual checks and screenshots. Replace `ID` with the ID of a running test profile from `r0browser list`.
+Run this command **only if `Demo` is missing**. If you already created it in Manager, [check the data directory](CLI.md#troubleshooting) before creating another one.
 
 ```sh
-r0browser env check ID
+r0browser env create --name Demo --url https://global.r0browser.com/cli --no-geo
 ```
 
-Use a dedicated test profile. The check navigates an existing tab to both external sites. Redact personal data such as IP addresses before sharing reports or screenshots.
+Start the stopped profile. On a server without a desktop, use `r0browser open Demo --headless` each time you launch it.
 
-- The default command shows both scores. With `--strict`, a check passes only when both sites report `100%`. If analysis is still pending, verify the final page.
-- Add `--json` for a machine-readable report or `--output-dir ./reports` to choose a screenshot folder.
+```sh
+r0browser open Demo
+r0browser list --status running
+```
 
-**Four groups of readings matched across headed and headless modes. Device pixel ratio differed.** We compared values read by a web page on Windows using R0Browser engine `154.0.8033.0`, with one run in each mode.
+Look for `Demo` in the list. If you have a window, [save the bookmark](#desktop-manager) now. Replace `ID` below with the **profile ID** from that row. The first command waits for the window to close. The second opens the same profile again.
 
-| What the page reported | Headed vs. headless |
-| --- | --- |
-| User agent, browser brands and operating system | Matched |
-| Screen dimensions, Canvas, WebGL and GPU | Matched |
-| Language, time zone, audio and voice list | Matched |
-| Device memory and plugin list | Matched |
-| Device pixel ratio | Followed display scaling when headed, 1 when headless |
+```sh
+r0browser stop ID --wait
+r0browser open Demo
+```
 
-This comparison covers one machine. Third-party scores vary with the environment and each site's rules. These observations cannot predict pass rates on other platforms.
-
-[Check this browser](https://www.r0browser.com/tools/browser-fingerprint-test) · [Check implementation](manager/env_check.py) · [Test cases](manager/test_env_check.py)
-
-## Desktop Manager
-
-[Download Manager](https://www.r0browser.com/download) · [User guide (中文)](https://www.r0browser.com/docs) · [Run from source](#run-manager-from-source) · [Manager MIT license](manager/LICENSE)
-
-The CLI and Manager see the same profiles when they use the same data directory. Manager's source scripts use a separate directory by default. See [data directory settings](CLI.md#troubleshooting) to match the paths.
-
-![R0Browser Manager with sample data. The Buyer and Seller profiles are running in Store QA. Registration is stopped.](docs/assets/manager-en.png)
-
-### Test both sides of an order
-
-Place an order in the buyer window, mark it as shipped in the seller window, then check the status back in the first window. Each profile keeps its own cookies, so both accounts can stay signed in to the same test site.
-
-1. Sign in to Manager. Select **New profile** to create **Buyer** and **Seller**.
-2. Open both profiles. Sign in to your test site with a different test account in each window.
-3. Close and reopen the profiles. You can resume each session as long as the site still accepts it.
-
-The screenshot uses sample data. You can choose the language, time zone, proxy and browser engine version per profile.
-
-## Connect a local AI assistant
-
-Open **AI & Automation** in the manager and copy these instructions for an assistant that can run local commands.
-
-> Use R0Browser. Run r0browser agent --json to check access and capabilities, then r0browser agent describe OPERATION --json for parameters. Reuse the profile I specify. Never print secrets. Ask before creating profiles, paying, publishing or deleting.
-
-Pause or take over tasks in Manager. To resume in another conversation, approve handoff and copy the handoff instructions. See the [CLI reference](CLI.md#ai-automation).
+[CLI guide](CLI.md) · [Command reference](CLI.md#command-reference) · [Troubleshooting](CLI.md#troubleshooting)
 
 ## Read open tabs with Python
 
-Open an order in the Buyer profile. You can read the title of that tab without opening another window.
+Leave `Demo` running. Replace `ID` with its profile ID and run `r0browser env show ID --cdp` in the terminal where you installed the Python SDK. Copy the local debugging URL (CDP) and keep it private.
 
-The standalone CLI does not install the Python SDK. Use the virtual environment from the source instructions for [Windows](CLI.md#windows) or [Linux](CLI.md#linux). If you run directly from source, keep `PYTHONPATH` set in the same terminal.
-
-With the CLI installed, run the following commands. Replace `ID` with the ID of a running profile. The CLI and Manager must use the same data directory.
-
-```sh
-r0browser list
-r0browser env show ID --cdp
-```
-
-Paste the local CDP URL from the output when the script prompts you. It prints the page titles and leaves the tabs open.
+Save the following as `tabs.py`, run `python tabs.py` and paste the URL at the prompt. If the CLI page is still open, you should see a title starting with `R0Browser CLI`. The browser stays open when the script finishes.
 
 ```python
 from r0browser import connect
@@ -154,47 +130,71 @@ with connect(cdp_url=url) as browser:
         print(page.title())
 ```
 
-<details>
-<summary>Run the CLI and Python SDK from a Windows checkout</summary>
+| SDK | Install | Examples |
+| --- | --- | --- |
+| [Python](packages/python/r0browser/) | `python -m pip install r0browser` | [Sync Playwright](examples/python/basic.py) · [Async](examples/python/async_basic.py) |
+| [JavaScript](packages/js/README.md) | `npm install r0browser playwright-core` | [Playwright](examples/js/playwright.mjs) |
+| [JavaScript](packages/js/README.md) | `npm install r0browser puppeteer-core` | [Puppeteer](examples/js/puppeteer.mjs) |
+| [C#](packages/dotnet/README.md) | `dotnet add package R0Browser` | [Playwright for .NET](examples/dotnet/Program.cs) |
 
-Follow the [Windows source instructions](CLI.md#windows-source-alternative) once. Open PowerShell at the repository root and save the Python snippet as `tabs.py`.
+Set `R0BROWSER_CDP_URL` to a local Chromium debugging endpoint to use an existing browser with the examples. After a [full build](docs/development.md#构建三个-sdk), you can also [run all five examples in Chrome](scripts/smoke.py) without an R0Browser account.
 
-**Installed Manager** uses the default per-user directories. **Source Manager** uses the two paths shown in comments. Uncomment both lines only for the source build, or match your custom paths. Replace `ID` with the profile ID shown by `list`.
+## Connect a local AI assistant
 
-```powershell
-$env:PYTHONPATH = (Resolve-Path .\packages\python).Path
-# $env:CLEARCOTE_MANAGER_DATA = Join-Path $PWD '.runtime\manager'
-# $env:R0_BROWSER_KERNELS_DIR = Join-Path $PWD '.runtime\kernels'
-$python = '.\.venv-src\Scripts\python.exe'
-& $python -m r0browser doctor --json
-& $python -m r0browser list
-& $python -m r0browser env show ID --cdp
-& $python .\tabs.py
+Start an assistant that can run local commands from the terminal where you set `R0_API_KEY`. Try a read-only check first.
+
+> Run `r0browser agent --json`. Tell me only whether authorization and the browser engine are ready, and how many actions are available. Keep secrets private. Do not create a profile or launch a browser.
+
+Then point the assistant at your chosen test profile. Pause, take over or end tasks under **AI & Automation** in Manager. To continue in a different conversation, approve the handoff and copy the handoff instructions.
+
+[Agent commands and parameters](CLI.md#ai-automation) · [Step-by-step tutorial in Chinese](docs/agent-quickstart.zh-CN.md)
+
+## Fingerprint results
+
+Use a **dedicated test profile**. Replace `ID` with its running profile ID. This command navigates an existing tab to BrowserScan and LeakDig. Remove personal details such as IP addresses before sharing screenshots or reports.
+
+```sh
+r0browser env check ID
 ```
+
+The default output shows both scores. With `--strict`, both sites must report `100%` to pass. Use `--json` for a machine-readable report and `--output-dir ./reports` to choose a screenshot folder.
+
+<details>
+<summary><strong>Headed vs. headless</strong> · Results from one Windows machine</summary>
+
+We compared page readings on R0Browser engine `154.0.8033.0`, with one run in each mode.
+
+| Reading | Result |
+| --- | --- |
+| User agent, browser brands and operating system | Matched |
+| Screen dimensions, Canvas, WebGL and GPU | Matched |
+| Language, time zone, audio and voice list | Matched |
+| Device memory and plugin list | Matched |
+| Device pixel ratio | Followed display scaling when headed, 1 when headless |
+
+These observations cover one machine. Scores vary with each environment and the rules of each site. They cannot predict pass rates elsewhere.
 
 </details>
 
-| Language | Examples | Source |
-| --- | --- | --- |
-| Python | [Sync Playwright](examples/python/basic.py) · [Async Playwright](examples/python/async_basic.py) | [Python and CLI](packages/python/r0browser/) |
-| JavaScript | [Playwright](examples/js/playwright.mjs) · [Puppeteer](examples/js/puppeteer.mjs) | [Node.js](packages/js/src/) |
-| C# | [Playwright for .NET](examples/dotnet/Program.cs) | [.NET 6 and 8](packages/dotnet/src/R0Browser/) |
-
-Set `R0BROWSER_CDP_URL` to an existing local Chromium debugging endpoint to run these examples against that browser. After a [full build](docs/development.md#构建三个-sdk), you can also run [all five examples with Chrome](scripts/smoke.py) without an R0Browser account.
+[Check this browser](https://www.r0browser.com/tools/browser-fingerprint-test) · [Implementation](manager/env_check.py) · [Tests](manager/test_env_check.py)
 
 ## Run Manager from source
 
-On Windows x64, install CPython 3.11, Node.js 22.20 or later and npm. Run these commands in PowerShell from the repository root.
+This repository includes the [React UI](manager/src/), [local Python service](manager/server.py), CLI and three SDKs. The browser engine downloads separately. Sign-in and authorization use R0Browser cloud services.
+
+On Windows x64, install CPython 3.11, Node.js 22.20 or later and npm. In PowerShell, run the following commands.
 
 ```powershell
+git clone https://github.com/r0ysue/r0browser.git
+Set-Location .\r0browser
 .\setup-manager.ps1
 .\start-manager.ps1
 ```
 
-You can check the sign-in page and local service without an account. Sign-in, authorization and engine downloads require R0Browser services. This repository includes the [React UI](manager/src/) and [local Python service](manager/server.py). The cloud services and browser engine are distributed separately.
+You can check the sign-in screen and local service without an account. The source scripts use a separate data directory by default. To share profiles with an installed copy, match the OS user, service region and [data directory](CLI.md#troubleshooting).
 
 [macOS and Linux setup (中文)](manager/README.md) · [Build and test (中文)](docs/development.md) · [Contributing (中文)](CONTRIBUTING.md) · [Report an issue](https://github.com/r0ysue/r0browser/issues)
 
 ## Licensing
 
-Original Manager code is available under the [MIT License](manager/LICENSE). The three SDKs and CLI retain their proprietary licenses for original code. See [license scope](LICENSES.md), [third-party notices](THIRD_PARTY_NOTICES.md) and [Manager dependencies](manager/THIRD_PARTY_NOTICES.md).
+Original Manager code is available under the [MIT License](manager/LICENSE). The CLI and three SDKs retain their proprietary licenses for original code. See [license scope](LICENSES.md), [third-party notices](THIRD_PARTY_NOTICES.md) and [Manager dependencies](manager/THIRD_PARTY_NOTICES.md).
