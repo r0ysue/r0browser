@@ -18,6 +18,8 @@ from pathlib import Path
 from urllib import request
 from urllib.parse import urlsplit
 
+from secure_tls import client_context
+
 HOST = 'api.r0browser.com'
 READY = '/api/v1/public/ready'
 TIMEOUT = 10
@@ -302,6 +304,24 @@ def match_stores(result):
             result.notes.append(f'无法对照 Windows {store} 证书库。')
 
 
+def note_excluded_cas(result, skipped):
+    if not skipped:
+        return
+    result.notes.append(f'已从本次校验中排除 Windows CA 库中过期的中间证书（{len(skipped)} 张）。')
+    # Decode offline. Do not list unrelated local CA names in a support report.
+    issuers = {(cert.name, cert.issuer) for cert in result.chain[1:]}
+    try:
+        decoder = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        decoder.load_verify_locations(cadata=b''.join(skipped))
+        for info in decoder.get_ca_certs():
+            name = common_name(info['subject'])
+            if (name, common_name(info['issuer'])) in issuers:
+                expiry = datetime.fromtimestamp(ssl.cert_time_to_seconds(info['notAfter']), timezone.utc)
+                result.notes.append(f'已排除同名旧证书    {name}  ·  到期时间 {display_time(expiry)}')
+    except (KeyError, OSError, ValueError, OverflowError):
+        pass  # Optional metadata must not change the handshake result.
+
+
 def check_api(tls, result):
     # Only use the fixed anonymous endpoint. Never follow redirects or include response text.
     result.begin('http')
@@ -390,15 +410,12 @@ def check(*, international=False):
         result.finish(result.route)
         connect(conn, result)
         result.begin('tls')
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        context.load_default_certs()
-        context.set_alpn_protocols(['http/1.1'])
-        if context.post_handshake_auth is not None:
-            context.post_handshake_auth = True
+        context, skipped = client_context()
         with context.wrap_socket(
             conn.sock, server_hostname=result.host, do_handshake_on_connect=False
         ) as tls:
             handshake(tls, result)
+        note_excluded_cas(result, skipped)
     except socket.gaierror:
         result.fail('域名解析失败')
     except TimeoutError:

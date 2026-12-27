@@ -15,6 +15,8 @@ from urllib import request
 from urllib.error import HTTPError, URLError
 from uuid import uuid4
 
+from secure_tls import open_request
+
 
 MAX_RECORDS = 200
 BATCH_SIZE = 10
@@ -196,7 +198,7 @@ class AuthNetworkLog:
                 headers={'Content-Type': 'application/json', 'X-R0-Client': 'desktop'},
                 method='POST',
             )
-            with request.urlopen(req, timeout=5) as response:
+            with open_request(req, timeout=5) as response:
                 if response.geturl() != endpoint:
                     return False
                 reply = json.loads(response.read(4096))

@@ -14,7 +14,7 @@ RUNTIME = """
 aead agent_runtime agent_tools auth_network_log cdp_channel network_check client_update cloud denial desktop_takeover
 diagnostics entitlement_cache env_check kernel_launch kernel_manager kernel_signature
 kernel_transport lifecycle locale_map platform_compat platform_fonts proxy_chain
-proxy_config proxy_geo server
+proxy_config proxy_geo secure_tls server
 """.split()
 
 

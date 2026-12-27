@@ -1,6 +1,5 @@
 import ctypes
 from ctypes import wintypes
-from email.message import Message
 import io
 import ssl
 import time
@@ -87,21 +86,16 @@ class RedirectTests(unittest.TestCase):
         raw.read1.assert_called_once_with(1024)
         raw.fp.raw._sock.settimeout.assert_called_once()
 
-    def test_python_default_handler_verifies_certificates(self):
-        opener = request.build_opener(transport._NoRedirect())
+    def test_python_handler_verifies_certificates_and_stops_redirects(self):
+        opener = transport.https_opener()
         https = next(
             handler for handler in opener.handlers if isinstance(handler, request.HTTPSHandler)
         )
-        # None means the stdlib's verified HTTPSConnection default context.
-        self.assertIsNone(https._context)
-        context = ssl._create_default_https_context()
+        context = https._context
         self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
         self.assertTrue(context.check_hostname)
-        self.assertIsNone(
-            transport._NoRedirect().redirect_request(
-                None, None, 302, '', {}, 'https://evil.example'
-            )
-        )
+        redirect = next(h for h in opener.handlers if isinstance(h, request.HTTPRedirectHandler))
+        self.assertIsNone(redirect.redirect_request(None, None, 302, '', {}, 'https://evil.example'))
 
 
 class FakeWinHTTP:

@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 from urllib import request, error, parse
 from auth_network_log import AUTH_PATHS, AuthNetworkLog
+from secure_tls import open_request
 from platform_compat import IS_WINDOWS, IS_MACOS, IS_LINUX, KERNEL_PLATFORM_ID, ProcessFileLock
 from denial import describe as describe_denial
 from entitlement_cache import EntitlementCache, key_digest
@@ -241,7 +242,7 @@ class CloudAccount:
         outcome = 'response_error'
         network_failure = None
         try:
-            with request.urlopen(req, timeout=10) as res:
+            with open_request(req, timeout=10) as res:
                 status = getattr(res, 'status', None)
                 phase = 'response_body'
                 value = json.load(res)

@@ -16,6 +16,8 @@ import time
 from urllib import error, request
 from urllib.parse import urljoin, urlsplit
 
+from secure_tls import https_opener
+
 
 class DownloadDeadlineExceeded(ValueError):
     """A terminal budget failure, not a retryable socket timeout."""
@@ -216,11 +218,6 @@ class WinHTTPResponse:
         self.close()
 
 
-class _NoRedirect(request.HTTPRedirectHandler):
-    def redirect_request(self, *_):
-        return None
-
-
 class PythonResponse:
     def __init__(self, raw, deadline, timeout):
         self.raw, self.deadline, self.timeout = raw, deadline, timeout
@@ -255,8 +252,7 @@ class PythonResponse:
 
 
 def _open_python(req, timeout, deadline):
-    # Default HTTPSHandler retains hostname and CA verification.
-    opener = request.build_opener(_NoRedirect())
+    opener = https_opener()
     try:
         raw = opener.open(req, timeout=remaining_seconds(deadline, timeout))
     except error.HTTPError as exc:

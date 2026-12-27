@@ -188,11 +188,12 @@ class NetworkCheckTests(unittest.TestCase):
     def test_auth_error_includes_clock_hint_and_preserves_log_classification(self):
         account = CloudAccount(self.folder, lambda value: value, online_only=True)
         with (
-            patch('cloud.request.urlopen', side_effect=URLError(self.expired)),
+            patch('cloud.open_request', side_effect=URLError(self.expired)) as send,
             account.auth_network_log.capture('login'),
             self.assertRaisesRegex(CloudUnreachable, '证书已过期'),
         ):
             account.login({'email': 'test@example.invalid', 'password': 'secret'})
+        send.assert_called_once()
         log = json.loads(account.auth_network_log.path.read_text(encoding='utf-8'))
         self.assertEqual(log['records'][0]['outcome'], 'tls_certificate')
         self.assertEqual(log['records'][0]['verify_code'], 10)

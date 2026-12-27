@@ -17,6 +17,7 @@ import uuid
 import zipfile
 
 from platform_compat import KERNEL_PLATFORM_ID
+from secure_tls import open_request
 from denial import describe as describe_denial
 from entitlement_cache import EntitlementCache, key_digest
 
@@ -353,7 +354,7 @@ def _qiniu_upload(url, token, key, path):
         data=body,
         headers={'Content-Type': f'multipart/form-data; boundary={boundary}'},
     )
-    with request.urlopen(req, timeout=120) as response:
+    with open_request(req, timeout=120) as response:
         result = json.load(response)
     if result.get('key') != key or not result.get('hash'):
         raise ValueError('七牛返回的诊断包校验信息无效')

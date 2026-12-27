@@ -127,7 +127,7 @@ def build():
         names = archive.namelist()
         native = [name for name in names if name.startswith('r0browser_manager/')
                   and name.endswith(('.pyd', '.so'))]
-        if len(native) != 22 or not any(n.endswith('/licenses/manager/LICENSE') for n in names):
+        if len(native) != 26 or not any(n.endswith('/licenses/manager/LICENSE') for n in names):
             raise SystemExit('Missing native runtime modules or manager license.')
     first_install = not (ROOT / '.venv-sdk' / 'pyvenv.cfg').is_file()
     installed = python_for('.venv-sdk')

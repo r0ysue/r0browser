@@ -213,7 +213,7 @@ class UnreachableClassificationTests(CacheTestCase):
         with tempfile.TemporaryDirectory() as folder:
             account = self.account(folder)
             with patch.object(
-                cloud_module.request, 'urlopen', side_effect=cloud_module.error.URLError('down')
+                cloud_module, 'open_request', side_effect=cloud_module.error.URLError('down')
             ):
                 with self.assertRaises(CloudUnreachable):
                     account.http('me')
@@ -222,13 +222,13 @@ class UnreachableClassificationTests(CacheTestCase):
         with tempfile.TemporaryDirectory() as folder:
             account = self.account(folder)
             server = cloud_module.error.HTTPError('url', 503, 'busy', None, None)
-            with patch.object(cloud_module.request, 'urlopen', side_effect=server):
+            with patch.object(cloud_module, 'open_request', side_effect=server):
                 with self.assertRaises(CloudUnreachable) as unreachable:
                     account.http('me')
             self.assertEqual(503, unreachable.exception.status)
 
             refusal = cloud_module.error.HTTPError('url', 403, 'no', None, None)
-            with patch.object(cloud_module.request, 'urlopen', side_effect=refusal):
+            with patch.object(cloud_module, 'open_request', side_effect=refusal):
                 with self.assertRaises(ValueError) as denied:
                     account.http('me')
             self.assertNotIsInstance(denied.exception, CloudUnreachable)

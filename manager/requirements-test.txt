@@ -1,2 +1,4 @@
 # Windows file-version regression in test_kernel_manager.py
 pyinstaller==6.22.3; sys_platform == 'win32'
+# Generate short-lived private PKIs for the Windows TLS handshake tests.
+cryptography>=42; sys_platform == 'win32'

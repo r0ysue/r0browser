@@ -49,7 +49,7 @@ class AuthNetworkUploadTests(unittest.TestCase):
                 None if failure else 200, 'network_error' if failure else 'success', failure,
             )
 
-    @patch('auth_network_log.request.urlopen')
+    @patch('auth_network_log.open_request')
     def test_offline_retry_survives_restart_and_does_not_duplicate_after_ack(self, urlopen):
         self.record(failure=URLError(socket.gaierror(-2, 'private proxy address')))
         urlopen.side_effect = URLError('offline')
@@ -79,7 +79,7 @@ class AuthNetworkUploadTests(unittest.TestCase):
         self.assertIsNone(restored.upload_once('online', ONLINE, CLIENT_VERSION))
         self.assertEqual(urlopen.call_count, 3)
 
-    @patch('auth_network_log.request.urlopen')
+    @patch('auth_network_log.open_request')
     def test_keeps_pending_batch_until_correct_origin_acknowledges_report(self, urlopen):
         self.record()
         urlopen.side_effect = HTTPError(ONLINE + UPLOAD_PATH, 404, 'missing', {}, BytesIO())
@@ -98,7 +98,7 @@ class AuthNetworkUploadTests(unittest.TestCase):
             [json.loads(call.args[0].data) for call in urlopen.call_args_list], [first] * 5,
         )
 
-    @patch('auth_network_log.request.urlopen')
+    @patch('auth_network_log.open_request')
     def test_never_sends_local_records_to_online_server(self, urlopen):
         self.record(origin=LOCAL, mode='local')
         self.assertIsNone(self.log.upload_once('online', ONLINE, CLIENT_VERSION))
@@ -113,7 +113,7 @@ class AuthNetworkUploadTests(unittest.TestCase):
                 self.assertEqual(request.full_url, origin + UPLOAD_PATH)
                 self.assertEqual([row['mode'] for row in json.loads(request.data)['records']], [mode])
 
-    @patch('auth_network_log.request.urlopen')
+    @patch('auth_network_log.open_request')
     def test_loads_legacy_records_and_sends_only_allowed_fields(self, urlopen):
         self.log.path.parent.mkdir()
         self.log.path.write_text(json.dumps([{
@@ -141,7 +141,7 @@ class AuthNetworkUploadTests(unittest.TestCase):
             self.assertNotIn(secret, payload)
         self.assertIsNone(self.log.upload_once('online', ONLINE, CLIENT_VERSION))
 
-    @patch('auth_network_log.request.urlopen')
+    @patch('auth_network_log.open_request')
     def test_drains_records_in_bounded_batches(self, urlopen):
         for _ in range(12):
             self.record()
