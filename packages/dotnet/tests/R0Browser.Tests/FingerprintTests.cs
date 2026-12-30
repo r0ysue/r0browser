@@ -395,6 +395,10 @@ public class FingerprintTests
     {
         string platform = Fingerprint.DefaultFingerprintPlatform();
         Assert.Contains(platform, Fingerprint.SampledPlatforms);
+        Assert.Equal(Paths.IsWindows ? "windows" : "macos", platform);
+        Assert.Equal("windows", Fingerprint.DefaultFingerprintPlatformFor(isWindows: true, isMacOS: false));
+        Assert.Equal("macos", Fingerprint.DefaultFingerprintPlatformFor(isWindows: false, isMacOS: true));
+        Assert.Equal("macos", Fingerprint.DefaultFingerprintPlatformFor(isWindows: false, isMacOS: false));
     }
 
     [Fact]

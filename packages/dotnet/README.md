@@ -84,6 +84,7 @@ R0BrowserInstance browser = await Launcher.ConnectAsync("http://127.0.0.1:9333")
 4. 模板快照（`Platform = "linux"` / `"android"` 时）
 
 配置 `R0_API_KEY` 后即可直接启动。SDK 用密钥换取短期授权，本地只保存设备标识，不写入密钥或令牌。
+默认平台随宿主：Windows → `windows`、macOS → `macos`、Linux → `macos`。
 
 
 ## 云端账号

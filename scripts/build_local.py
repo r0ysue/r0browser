@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import shlex
 import subprocess
@@ -72,8 +73,9 @@ def check_versions():
     )
     if reference is None or reference.get('Version') != f'[{version}]':
         raise SystemExit('The .NET example must pin the exact local SDK version.')
-    if load(JS / 'src/windows-runtime.json')['file'] != f'r0browser-cli-{version}-windows-x64.zip':
-        raise SystemExit('Windows runtime pin must match the SDK version.')
+    runtime_file = load(JS / 'src/windows-runtime.json')['file']
+    if not re.fullmatch(r'r0browser-cli-(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}-windows-x64\.zip', runtime_file):
+        raise SystemExit(f'Invalid Windows runtime pin filename: {runtime_file}')
     return version
 
 

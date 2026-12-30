@@ -328,6 +328,9 @@ test('a sampled fingerprint is taken from the account', async () => {
 
 test('the default platform is the one the cloud can sample', () => {
   assert.equal(['windows', 'macos'].includes(defaultFingerprintPlatform()), true);
+  assert.equal(defaultFingerprintPlatform('win32'), 'windows');
+  assert.equal(defaultFingerprintPlatform('darwin'), 'macos');
+  assert.equal(defaultFingerprintPlatform('linux'), 'macos');
 });
 
 test('the language of the environment is written into the profile', () => {

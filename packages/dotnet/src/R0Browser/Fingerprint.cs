@@ -493,16 +493,18 @@ public static class Fingerprint
     ///
     /// The service samples fingerprints for Windows and macOS only, and the
     /// kernel reads modules and nothing else: it derives no fingerprint from a
-    /// template snapshot. A Linux host therefore takes the sampled Windows
-    /// fingerprint, which is what an automation server normally wants anyway.
-    /// Pass an explicit platform to get what the manager gives a Linux
-    /// environment.
+    /// template snapshot. Windows and macOS hosts use their own platform
+    /// fingerprint; a Linux host takes the sampled macOS fingerprint. Pass an
+    /// explicit platform to get what the manager gives a Linux environment.
     /// </summary>
-    public static string DefaultFingerprintPlatform()
+    public static string DefaultFingerprintPlatform() =>
+        DefaultFingerprintPlatformFor(Paths.IsWindows, Paths.IsMacOS);
+
+    internal static string DefaultFingerprintPlatformFor(bool isWindows, bool isMacOS)
     {
-        if (Paths.IsWindows) return "windows";
-        if (Paths.IsMacOS) return "macos";
-        return "windows";
+        if (isWindows) return "windows";
+        if (isMacOS) return "macos";
+        return "macos";
     }
 
     private static string RandomSeed()

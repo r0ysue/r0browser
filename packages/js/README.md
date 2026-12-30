@@ -109,7 +109,7 @@ const browser = await connect({ cdpUrl: 'http://127.0.0.1:9333' });
 
 配置 `R0_API_KEY` 后即可直接启动。SDK 用密钥换取短期授权，本地只保存设备标识，不写入密钥或令牌。
 默认平台随宿主：Windows → `windows`、macOS → `macos`、
-Linux → `windows`（云端只采样桌面平台，自动化服务器要的通常就是 Windows 指纹）。
+Linux → `macos`（云端只采样桌面平台，Linux 宿主默认使用 macOS 指纹）。
 
 ## 云端账号
 

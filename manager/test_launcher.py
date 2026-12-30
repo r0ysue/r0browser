@@ -544,10 +544,13 @@ class ResolveFingerprintTests(unittest.TestCase):
             launcher.resolve_fingerprint(None, platform='windows', cloud=False)
 
     def test_a_linux_host_asks_for_a_sampled_fingerprint(self):
-        # The service samples Windows and macOS only and the kernel derives
-        # nothing from a template snapshot, so a Linux host takes Windows.
-        with patch.object(launcher.sys, 'platform', 'linux'):
+        # Windows and macOS use their own sampled platform; Linux defaults to macOS.
+        with patch.object(launcher.sys, 'platform', 'win32'):
             self.assertEqual(launcher.default_fingerprint_platform(), 'windows')
+        with patch.object(launcher.sys, 'platform', 'darwin'):
+            self.assertEqual(launcher.default_fingerprint_platform(), 'macos')
+        with patch.object(launcher.sys, 'platform', 'linux'):
+            self.assertEqual(launcher.default_fingerprint_platform(), 'macos')
 
 
 class InstalledKernelTests(unittest.TestCase):

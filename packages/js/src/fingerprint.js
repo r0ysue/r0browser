@@ -13,7 +13,6 @@ import path from 'node:path';
 
 import { ENV_FINGERPRINT, ENV_PLATFORM } from './constants.js';
 import { FingerprintError } from './errors.js';
-import { IS_MACOS, IS_WINDOWS } from './paths.js';
 
 /**
  * The modules a fingerprint has to carry before the kernel reads it as a set of
@@ -253,14 +252,14 @@ export function templatePolicy(platform, timezone, languages, seed) {
  *
  * The service samples fingerprints for Windows and macOS only, and the kernel
  * reads modules and nothing else: it derives no fingerprint from a template
- * snapshot. A Linux host therefore takes the sampled Windows fingerprint, which
- * is what an automation server normally wants anyway. Pass `platform: 'linux'`
- * to get what the manager gives a Linux environment.
+ * snapshot. Windows and macOS hosts use their own platform fingerprint; a Linux
+ * host takes the sampled macOS fingerprint. Pass `platform: 'linux'` to get
+ * what the manager gives a Linux environment.
  */
-export function defaultFingerprintPlatform() {
-  if (IS_WINDOWS) return 'windows';
-  if (IS_MACOS) return 'macos';
-  return 'windows';
+export function defaultFingerprintPlatform(hostPlatform = process.platform) {
+  if (hostPlatform === 'win32') return 'windows';
+  if (hostPlatform === 'darwin') return 'macos';
+  return 'macos';
 }
 
 /**
