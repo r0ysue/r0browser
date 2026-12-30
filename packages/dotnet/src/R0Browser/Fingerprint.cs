@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -107,9 +108,9 @@ public static class Fingerprint
     };
 
     /// <summary>The sampled generator of the service builds desktop fingerprints only.</summary>
-    public static readonly string[] SampledPlatforms = { "windows", "macos" };
+    public static readonly string[] SampledPlatforms = { "windows", "macos", "macos-arm64", "macos-intel" };
 
-    public static readonly string[] Platforms = { "windows", "macos", "linux", "android" };
+    public static readonly string[] Platforms = { "windows", "macos", "macos-arm64", "macos-intel", "linux", "android" };
 
     public static readonly string[] WebrtcModes = { "proxy", "hide" };
 
@@ -507,6 +508,16 @@ public static class Fingerprint
         return "macos";
     }
 
+    internal static string CloudSampledPlatform(string platform) =>
+        CloudSampledPlatformFor(platform, Paths.IsMacOS, RuntimeInformation.OSArchitecture);
+
+    internal static string CloudSampledPlatformFor(string platform, bool isMacOS, Architecture arch)
+    {
+        if (platform != "macos") return platform;
+        if (isMacOS && arch != Architecture.Arm64) return "macos-intel";
+        return "macos-arm64";
+    }
+
     private static string RandomSeed()
     {
         var bytes = new byte[12];
@@ -582,7 +593,7 @@ public static class Fingerprint
             preview = await request.Account.FingerprintPreviewAsync(
                 new CloudFingerprintRequest
                 {
-                    Platform = target,
+                    Platform = CloudSampledPlatform(target),
                     KernelVersion = request.KernelVersion,
                     Fingerprint = usedSeed,
                     Timezone = request.Timezone,

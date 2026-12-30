@@ -18,6 +18,7 @@ import {
   templatePolicy,
   writeProfileLanguage,
 } from '../src/index.js';
+import { cloudSampledPlatform } from '../src/fingerprint.js';
 
 const MODULES = {
   canvas_fp: { enabled: true },
@@ -331,6 +332,11 @@ test('the default platform is the one the cloud can sample', () => {
   assert.equal(defaultFingerprintPlatform('win32'), 'windows');
   assert.equal(defaultFingerprintPlatform('darwin'), 'macos');
   assert.equal(defaultFingerprintPlatform('linux'), 'macos');
+  assert.equal(cloudSampledPlatform('macos', 'linux', 'x64'), 'macos-arm64');
+  assert.equal(cloudSampledPlatform('macos', 'darwin', 'arm64'), 'macos-arm64');
+  assert.equal(cloudSampledPlatform('macos', 'darwin', 'x64'), 'macos-intel');
+  assert.equal(cloudSampledPlatform('windows', 'win32', 'x64'), 'windows');
+  assert.equal(cloudSampledPlatform('macos-intel', 'linux', 'x64'), 'macos-intel');
 });
 
 test('the language of the environment is written into the profile', () => {

@@ -552,6 +552,22 @@ class ResolveFingerprintTests(unittest.TestCase):
         with patch.object(launcher.sys, 'platform', 'linux'):
             self.assertEqual(launcher.default_fingerprint_platform(), 'macos')
 
+    def test_macos_maps_to_cloud_arch_platform(self):
+        self.assertEqual(
+            launcher._cloud_sampled_platform('macos', host_platform='linux', machine='x86_64'),
+            'macos-arm64',
+        )
+        self.assertEqual(
+            launcher._cloud_sampled_platform('macos', host_platform='darwin', machine='arm64'),
+            'macos-arm64',
+        )
+        self.assertEqual(
+            launcher._cloud_sampled_platform('macos', host_platform='darwin', machine='x86_64'),
+            'macos-intel',
+        )
+        self.assertEqual(launcher._cloud_sampled_platform('windows'), 'windows')
+        self.assertEqual(launcher._cloud_sampled_platform('macos-intel'), 'macos-intel')
+
 
 class InstalledKernelTests(unittest.TestCase):
     """The kernels that are already on the machine."""

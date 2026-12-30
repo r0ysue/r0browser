@@ -18,7 +18,7 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
 
     <PackageId>R0Browser</PackageId>
-    <Version>0.3.5</Version>
+    <Version>0.3.6</Version>
     <Authors>r0ysue</Authors>
     <Description>Local R0Browser profiles with Playwright for .NET and Windows CLI integration.</Description>
     <PackageTags>browser;fingerprint;headless;automation;playwright;cdp</PackageTags>

@@ -24,6 +24,7 @@ import asyncio
 import copy
 import json
 import os
+import platform as _platform
 import re
 import secrets
 import shutil
@@ -76,8 +77,8 @@ FINGERPRINT_CORE_MODULES = frozenset(
     }
 )
 # The sampled generator of the service builds desktop fingerprints only.
-SAMPLED_PLATFORMS = ('windows', 'macos')
-FINGERPRINT_PLATFORMS = ('windows', 'macos', 'linux', 'android')
+SAMPLED_PLATFORMS = ('windows', 'macos', 'macos-arm64', 'macos-intel')
+FINGERPRINT_PLATFORMS = ('windows', 'macos', 'macos-arm64', 'macos-intel', 'linux', 'android')
 WEBRTC_MODES = ('proxy', 'hide')
 CDP_STARTUP_TIMEOUT = 90.0
 # The kernel hands its configuration to a renderer when that renderer is
@@ -664,6 +665,22 @@ def default_fingerprint_platform():
     return 'macos'
 
 
+def _cloud_sampled_platform(platform_name, *, host_platform=None, machine=None):
+    """Map generic ``macos`` to the architecture-specific cloud platform.
+
+    The cloud generate-v3 endpoint requires ``macos-arm64`` or ``macos-intel``
+    when no ``fingerprint_template_id`` is supplied. Intel macOS hosts claim
+    ``macos-intel``; Apple Silicon macOS and Linux hosts claim ``macos-arm64``.
+    """
+    if platform_name != 'macos':
+        return platform_name
+    host = sys.platform if host_platform is None else host_platform
+    arch = (_platform.machine() if machine is None else machine).lower()
+    if host == 'darwin' and arch not in ('arm64', 'aarch64'):
+        return 'macos-intel'
+    return 'macos-arm64'
+
+
 def resolve_fingerprint(
     fingerprint=None,
     *,
@@ -718,7 +735,7 @@ def resolve_fingerprint(
     try:
         preview = account.fingerprint_preview(
             {
-                'platform': platform,
+                'platform': _cloud_sampled_platform(platform),
                 'kernel_version': kernel_version,
                 'fingerprint': seed,
                 'timezone': timezone,

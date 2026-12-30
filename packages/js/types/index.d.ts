@@ -13,10 +13,10 @@
 /** A fingerprint configuration as the kernel reads it. */
 export type FingerprintConfig = Record<string, unknown>;
 
-export type FingerprintPlatform = 'windows' | 'macos' | 'linux' | 'android';
+export type FingerprintPlatform = 'windows' | 'macos' | 'macos-arm64' | 'macos-intel' | 'linux' | 'android';
 
 /** The platforms the cloud samples fingerprints for. */
-export type SampledPlatform = 'windows' | 'macos';
+export type SampledPlatform = 'windows' | 'macos' | 'macos-arm64' | 'macos-intel';
 
 export type WebrtcMode = 'proxy' | 'hide';
 

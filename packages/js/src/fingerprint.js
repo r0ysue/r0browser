@@ -9,6 +9,7 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { ENV_FINGERPRINT, ENV_PLATFORM } from './constants.js';
@@ -29,8 +30,8 @@ export const FINGERPRINT_CORE_MODULES = new Set([
 ]);
 
 /** The sampled generator of the service builds desktop fingerprints only. */
-export const SAMPLED_PLATFORMS = ['windows', 'macos'];
-export const FINGERPRINT_PLATFORMS = ['windows', 'macos', 'linux', 'android'];
+export const SAMPLED_PLATFORMS = ['windows', 'macos', 'macos-arm64', 'macos-intel'];
+export const FINGERPRINT_PLATFORMS = ['windows', 'macos', 'macos-arm64', 'macos-intel', 'linux', 'android'];
 export const WEBRTC_MODES = ['proxy', 'hide'];
 
 export function isPlainObject(value) {
@@ -263,6 +264,19 @@ export function defaultFingerprintPlatform(hostPlatform = process.platform) {
 }
 
 /**
+ * Map generic `'macos'` to the architecture-specific platform expected by
+ * `client/fingerprints/generate-v3` when no template ID is specified.
+ */
+export function cloudSampledPlatform(platform, hostPlatform = process.platform, arch = os.arch()) {
+  if (platform !== 'macos') return platform;
+  const normalizedArch = String(arch || '').toLowerCase();
+  if (hostPlatform === 'darwin' && normalizedArch !== 'arm64' && normalizedArch !== 'aarch64') {
+    return 'macos-intel';
+  }
+  return 'macos-arm64';
+}
+
+/**
  * Return `{ raw, source }` before the local post-processing.
  *
  * `fingerprint` may be an object or the path of a JSON file. When it is not
@@ -327,7 +341,7 @@ export async function resolveFingerprint({
   let preview;
   try {
     preview = await account.fingerprintPreview({
-      platform: target,
+      platform: cloudSampledPlatform(target),
       kernel_version: kernelVersion,
       fingerprint: usedSeed,
       timezone,

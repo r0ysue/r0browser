@@ -399,6 +399,11 @@ public class FingerprintTests
         Assert.Equal("windows", Fingerprint.DefaultFingerprintPlatformFor(isWindows: true, isMacOS: false));
         Assert.Equal("macos", Fingerprint.DefaultFingerprintPlatformFor(isWindows: false, isMacOS: true));
         Assert.Equal("macos", Fingerprint.DefaultFingerprintPlatformFor(isWindows: false, isMacOS: false));
+        Assert.Equal("macos-arm64", Fingerprint.CloudSampledPlatformFor("macos", isMacOS: false, System.Runtime.InteropServices.Architecture.X64));
+        Assert.Equal("macos-arm64", Fingerprint.CloudSampledPlatformFor("macos", isMacOS: true, System.Runtime.InteropServices.Architecture.Arm64));
+        Assert.Equal("macos-intel", Fingerprint.CloudSampledPlatformFor("macos", isMacOS: true, System.Runtime.InteropServices.Architecture.X64));
+        Assert.Equal("windows", Fingerprint.CloudSampledPlatformFor("windows", isMacOS: false, System.Runtime.InteropServices.Architecture.X64));
+        Assert.Equal("macos-intel", Fingerprint.CloudSampledPlatformFor("macos-intel", isMacOS: false, System.Runtime.InteropServices.Architecture.X64));
     }
 
     [Fact]
