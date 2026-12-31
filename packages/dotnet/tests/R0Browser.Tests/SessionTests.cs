@@ -24,7 +24,6 @@ public class SessionTests
             NoSandbox = true,
             Debug = false,
             ExtraArgs = new List<string> { "--window-size=1920,1080" },
-            ApiBase = "https://api.r0browser.com",
             CdpHost = "127.0.0.1",
         });
 
@@ -34,7 +33,6 @@ public class SessionTests
             "--remote-debugging-port=9333",
             "--remote-debugging-address=127.0.0.1",
             "--no-sandbox",
-            "--r0-api-base=https://api.r0browser.com",
             "--fingerprint-config=/profile/fingerprint_config.json",
             "--worker-id=2",
             "--headless=new",
@@ -44,6 +42,19 @@ public class SessionTests
             "--proxy-server=http://127.0.0.1:1080",
             "--window-size=1920,1080",
         }, command);
+    }
+
+    [Fact]
+    public void TheKernelSelectsItsEndpointWithoutAUrlSwitch()
+    {
+        var options = new CommandOptions { ApiBase = CloudAccount.ServiceOrigin(null) };
+        List<string> Build() => Session.BuildCommand("/kernel/chrome", 9333, "/profile", options);
+        Assert.DoesNotContain(Build(), arg => arg.Contains("r0-api-base"));
+        options.ApiBase = "https://example.test";
+        Assert.Throws<ArgumentException>(() => Build());
+        options.ApiBase = "";
+        options.ExtraArgs.Add("--r0-api-base=https://example.test");
+        Assert.Throws<ArgumentException>(() => Build());
     }
 
     [Fact]

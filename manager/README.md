@@ -24,8 +24,12 @@ bash start-manager.sh --no-open
 
 ## 数据和外部服务
 
-- 发布版可在登录页切换中国大陆和 International。默认使用国内入口，国际入口为 `https://api-global.r0browser.com`。请先关闭运行中的环境，再切换服务并重新确认登录。国际站暂不提供费用中心。
-- CLI 可用 `r0browser account mode set global` 选择国际服务，用 `r0browser account mode set online` 返回国内。自动化脚本可在进程启动前设置 `R0_REGION=global` 或 `R0_REGION=cn`，设置后会覆盖已保存的选择。
+- 新装默认走国际站（https://api.r0browser.dev）。只有电脑使用中国大陆时区、系统显示语言为简体中文时，登录页和主界面才显示线路选择。仅更改应用语言、IP 或设置 UTC+8 不会打开入口。
+- 两站的账号、套餐、授权缓存、环境和代理分开保存。国际站数据在数据目录下的 `international/` 中。国内站沿用原目录，旧国际站的登录文件不会被新站使用。切换前请关闭正在运行的环境。切回原线路后可以继续使用该线路已有的数据。
+- 用 `r0browser account mode` 查看当前线路。符合条件时可用 `r0browser account mode set cn` 保存国内站选择，用 `r0browser account mode set global` 切回国际站。国内站的线路参数、保存值和 JSON 输出统一使用 `cn`。旧版已保存的国内站选择和账号仍可读取。
+- 国内站登录和启动授权会并发检查 `api.r0browser.com` 和 `api-global.r0browser.com`，优先使用先就绪的入口。两个入口都属于国内站，共享账号和数据目录。检测不携带账号凭据。国际站仅使用 `api.r0browser.dev`。支付和软件更新保持原有地址。
+- `--region cn`、`--region global` 或环境变量 `R0_REGION=cn`、`R0_REGION=global` 可临时覆盖已保存的选择。其他电脑忽略已保存的国内站选择，明确指定国内站会报错。
+- 启动浏览器时不传授权地址。配套内核自行检查系统时区、显示语言和用户偏好。临时选择优先，其次读取数据根目录下的 `cloud-mode.json`，其中 `cn` 表示国内站、`global` 表示国际站。请搭配支持双站选址和验签的内核使用。
 - 上线模式下可在登录页点击「网络检测」，无需登录。检测按管理器的网络设置依次检查域名解析、TCP、代理隧道、TLS 证书、HTTP 响应和云端就绪状态，并对照服务端时间。使用代理时由代理解析目标域名，检测不发送代理凭据，可能收到 407。检测只访问公开的 `/api/v1/public/ready`，不验证账号或登录权限。
 - 点击「复制报告」可分享文本。最近一次报告保存在数据目录的 `logs/network-check.txt`，不会自动上传。报告包含各步骤的结果和耗时、证书通用名、颁发者、时间、序列号及指纹。若 24 小时内最近一次登录失败，还会单独显示失败时间、请求路径和错误码，以便和本次检测对照。
 - 启动脚本默认将开发数据放在仓库的 `.runtime/manager/`，将浏览器内核放在 `.runtime/kernels/`，保留用户明确设置的 `CLEARCOTE_MANAGER_DATA` 和 `R0_BROWSER_KERNELS_DIR`。相同数据目录一次只运行一个管理服务。

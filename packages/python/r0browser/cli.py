@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from contextlib import redirect_stdout
 import getpass
+import importlib
 import io
 import json
 import os
@@ -244,6 +245,7 @@ def cmd_account_info(args, server):
     with server.cloud.lock:
         result = server.cloud.info()
     user = result.get('user') or {}
+    mode = result.get('mode') or '-'
     lines = [
         tr(
             f'登录状态：{"已登录" if result.get("signed_in") else "未登录"}',
@@ -251,7 +253,7 @@ def cmd_account_info(args, server):
         ),
         tr(f'邮箱：{user.get("email") or "-"}', f'Email: {user.get("email") or "-"}'),
         tr(f'套餐：{user.get("plan") or "-"}', f'Plan: {user.get("plan") or "-"}'),
-        tr(f'服务模式：{result.get("mode") or "-"}', f'Service: {result.get("mode") or "-"}'),
+        tr(f'服务模式：{mode}', f'Service: {mode}'),
     ]
     entitlement = user.get('entitlement') or {}
     if entitlement:
@@ -273,13 +275,18 @@ def cmd_account_mode(args, server):
     if args.mode_action == 'get':
         with server.cloud.lock:
             result = server.cloud.mode_info()
+        mode = result['mode']
         return out(
             args,
             result,
             [
-                tr(f'服务模式：{result.get("mode")}', f'Service: {result.get("mode")}'),
+                tr(f'服务模式：{mode}', f'Service: {mode}'),
                 tr(f'来源：{result.get("origin")}', f'Origin: {result.get("origin")}'),
             ],
+        )
+    if not args.mode:
+        raise UsageError(
+            tr('请指定要切换的线路，例如 account mode set cn', 'Specify a region, e.g. account mode set cn')
         )
     if server.client_updater.busy():
         raise SystemExit(
@@ -298,12 +305,12 @@ def cmd_account_mode(args, server):
                 'Close running profiles before switching services',
             )
         )
-    with server.cloud.lock:
-        result = server.cloud.set_mode(args.mode)
+    result = server.switch_region(args.mode)
+    mode = result['mode']
     return out(
         args,
         result,
-        [tr(f'服务模式已切换为 {result.get("mode")}', f'Switched to {result.get("mode")}')],
+        [tr(f'服务模式已切换为 {mode}', f'Switched to {mode}')],
     )
 
 
@@ -1315,16 +1322,21 @@ def cmd_billing_status(args, server):
 
 
 def cmd_billing_plans(args, server):
-    result = server.cloud.http('public/plans')
+    result = server.cloud.public_plans()
     plans = result.get('plans') if isinstance(result, dict) else result
     rows = []
     for plan in plans or []:
+        price = plan.get('price', '')
+        if 'price_cents' in plan:
+            price = f"USD {plan['price_cents'] / 100:.2f}"
+        elif 'price_fen' in plan:
+            price = f"CNY {plan['price_fen'] / 100:.2f}"
         rows.append(
             {
-                'id': plan.get('id', ''),
-                'name': plan.get('name', ''),
-                'price': plan.get('price', ''),
-                'instances': plan.get('instances', ''),
+                'id': plan.get('id', plan.get('plan_id', '')),
+                'name': plan.get('name', plan.get('tier', '')),
+                'price': price,
+                'instances': plan.get('instances', plan.get('instance_limit', '')),
                 'days': plan.get('days', ''),
             }
         )
@@ -1663,6 +1675,7 @@ def cmd_status(args, server):
         'mode': info.get('mode'),
         'mcp_available': state.get('mcp_available'),
     }
+    mode = payload['mode']
     lines = [
         tr(
             f'管理器版本：{payload["manager_version"]}',
@@ -1681,7 +1694,7 @@ def cmd_status(args, server):
             f'账号状态　：{"已登录" if payload["signed_in"] else "未登录"}',
             f'Account: {"signed in" if payload["signed_in"] else "signed out"}',
         ),
-        tr(f'服务模式　：{payload["mode"]}', f'Service: {payload["mode"]}'),
+        tr(f'服务模式　：{mode}', f'Service: {mode}'),
     ]
     for name, value in sorted(counts.items()):
         lines.append(f'　{name}：{value}')
@@ -1972,7 +1985,13 @@ class UsageError(ValueError):
     pass
 
 
+def _region_available():
+    core.load_manager()
+    return importlib.import_module('platform_compat').can_switch_region()
+
+
 def build_parser():
+    switchable = _region_available()
     parser = _Parser(
         prog='r0browser',
         description=tr(
@@ -1983,6 +2002,10 @@ def build_parser():
             '快速开始：r0browser init → r0browser open',
             'Quick start: r0browser init -> r0browser open',
         ),
+    )
+    parser.add_argument(
+        '--region', choices=['global', 'cn'],
+        help=tr('本次命令使用的线路', 'Region for this command') if switchable else argparse.SUPPRESS,
     )
     parser.add_argument('-V', '--version', action='version', version=f'R0Browser CLI {__version__}')
     parser.add_argument(
@@ -2153,9 +2176,12 @@ def build_parser():
 
     mode = account_actions.add_parser(
         'mode', help=tr('查看或切换服务模式', 'View or change service mode')
+        if switchable else tr('查看服务模式', 'View service mode')
     )
-    mode.add_argument('mode_action', nargs='?', default='get', choices=['get', 'set'])
-    mode.add_argument('mode', nargs='?', default='', choices=['', 'online', 'global', 'local'])
+    mode.add_argument('mode_action', nargs='?', default='get',
+                      choices=['get', 'set'] if switchable else ['get'])
+    if switchable:
+        mode.add_argument('mode', nargs='?', choices=['cn', 'global', 'local'])
     mode.set_defaults(run=cmd_account_mode)
 
     # 浏览器环境
@@ -2696,9 +2722,17 @@ def main(argv=None):
         argv = ['--json'] + [v for v in argv if v != '--json']
     language = _Parser(add_help=False, allow_abbrev=False)
     language.add_argument('--lang')
+    language.add_argument('--region', choices=['global', 'cn'])
+    previous_region = os.environ.get('R0_REGION')
     try:
         pref, argv = language.parse_known_args(argv)
         choose(pref.lang)
+        if pref.region:
+            os.environ['R0_REGION'] = pref.region
+        if os.getenv('R0_REGION') or os.getenv('R0_CLOUD_API'):
+            core.load_manager()
+            cloud = importlib.import_module('cloud')
+            cloud.selected_mode(importlib.import_module('platform_compat').DATA)
         if pref.lang is not None:
             argv[:0] = ['--lang', pref.lang]
         parser = build_parser()
@@ -2747,6 +2781,11 @@ def main(argv=None):
         else:
             print(tr('失败', 'Error') + ': ' + message, file=sys.stderr)
         return code
+    finally:
+        if previous_region is None:
+            os.environ.pop('R0_REGION', None)
+        else:
+            os.environ['R0_REGION'] = previous_region
 
 
 if __name__ == '__main__':

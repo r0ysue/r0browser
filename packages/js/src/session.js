@@ -31,7 +31,7 @@ import {
 import { resolveKernel, VERSION_RE } from './kernel.js';
 import { KernelNotFoundError } from './errors.js';
 import { installKernel } from './runtime.js';
-import { DATA, IS_LINUX } from './paths.js';
+import { DATA, IS_LINUX, serviceOrigin } from './paths.js';
 import { CloudAccount } from './cloud.js';
 import { ProxyChain } from './proxychain.js';
 
@@ -204,13 +204,20 @@ export function buildCommand(
   ];
   if (noSandbox) command.push('--no-sandbox');
   if (debug) command.push('--enable-logging=stderr', '--log-level=0', '--v=1');
-  if (apiBase) command.push(`--r0-api-base=${apiBase}`);
+  if (apiBase && apiBase.replace(/\/+$/, '') !== serviceOrigin()) {
+    throw new Error('apiBase cannot override the kernel region. Set R0_REGION instead.');
+  }
   if (fingerprintConfigPath) command.push(`--fingerprint-config=${fingerprintConfigPath}`);
   if (workerId) command.push(`--worker-id=${Number(workerId)}`);
   if (headless) command.push('--headless=new');
   command.push(`--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check');
   if (proxy) command.push(`--proxy-server=${proxy}`);
-  for (const argument of extraArgs || []) command.push(String(argument));
+  for (const argument of extraArgs || []) {
+    if (/^[-/]+r0-api-base\s*(?:=|$)/i.test(String(argument).trim())) {
+      throw new Error('The kernel selects its own API endpoint. Remove --r0-api-base.');
+    }
+    command.push(String(argument));
+  }
   return command;
 }
 
@@ -369,7 +376,7 @@ export async function prepare(options = {}) {
     noSandbox: settings.noSandbox,
     debug: settings.debug,
     extraArgs: settings.args,
-    apiBase: settings.apiBase || '',
+    apiBase: settings.apiBase,
     cdpHost,
   });
 

@@ -145,9 +145,9 @@ class KeyTests(unittest.TestCase):
 
     def test_only_nonsecret_binding_persists(self):
         self.cloud.cli_authorize(inspect=True)
-        self.assertFalse((self.root / 'cli-owner.json').exists())
+        self.assertFalse((self.cloud.service_dir / 'cli-owner.json').exists())
         self.cloud.cli_authorize()
-        binding = (self.root / 'cli-owner.json').read_text('utf8')
+        binding = (self.cloud.service_dir / 'cli-owner.json').read_text('utf8')
         self.assertNotIn('private', binding)
         self.assertFalse(self.cloud.path.exists())
         self.assertEqual(

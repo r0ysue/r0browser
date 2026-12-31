@@ -210,7 +210,9 @@ def cloud_login(email=None, password=None, *, account_dir=None):
         Path(account_dir) if account_dir else Path(tempfile.mkdtemp(prefix='r0browser-account-'))
     )
     directory.mkdir(parents=True, exist_ok=True)
-    account = modules['cloud'].CloudAccount(directory, platform_compat.crypt, online_only=True)
+    account = modules['cloud'].CloudAccount(
+        directory, platform_compat.crypt, online_only=True, settings_root=platform_compat.DATA
+    )
     try:
         account.login({'email': email, 'password': password})
     except Exception as exc:
@@ -886,7 +888,12 @@ def _build_command(
     if debug:
         command += ['--enable-logging=stderr', '--log-level=0', '--v=1']
     if api_base:
-        command.append('--r0-api-base=%s' % api_base)
+        # Legacy SDK option: a consistency check only. Never forward a URL.
+        modules = modules or _modules()
+        service = modules['cloud']
+        mode = service.selected_mode(modules['platform_compat'].DATA)
+        if api_base.rstrip('/') != service.CloudAccount.origins[mode]:
+            raise ValueError('api_base cannot override the kernel region. Set R0_REGION instead.')
     if fingerprint_config_path:
         command.append('--fingerprint-config=%s' % fingerprint_config_path)
     if worker_id:
@@ -900,7 +907,10 @@ def _build_command(
     ]
     if proxy:
         command.append('--proxy-server=%s' % _kernel_proxy_switch(proxy, modules))
-    command += [str(argument) for argument in (extra_args or ())]
+    for argument in extra_args or ():
+        if str(argument).lower().split('=', 1)[0].strip().lstrip('-/') == 'r0-api-base':
+            raise ValueError('The kernel selects its own API endpoint. Remove --r0-api-base.')
+        command.append(str(argument))
     return command
 
 
@@ -1217,6 +1227,7 @@ def _prepare(
     modules = _modules()
     platform_compat = modules['platform_compat']
 
+    modules['cloud'].selected_mode(platform_compat.DATA)
     executable, resolved_version = resolve_kernel(
         kernel=kernel, version=kernel_version, download=download, cloud=cloud, account=account
     )
@@ -1580,6 +1591,9 @@ def launch(
     api_key:
         The key the kernel needs to load its fingerprint modules. Falls back to
         ``R0_API_KEY`` and then to the cloud account of this machine.
+    api_base:
+        Deprecated. Only checks that the URL matches the selected service.
+        The kernel resolves its own endpoint. Use ``R0_REGION`` for a temporary preference.
     account:
         A cloud account to take the key and the fingerprint from, as returned by
         :func:`cloud_login`. Use it on a machine that has no account of its own,

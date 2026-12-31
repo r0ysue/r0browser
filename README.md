@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://global.r0browser.com/download"><strong>Download</strong></a> ·
+  <a href="https://www.r0browser.dev/download"><strong>Download</strong></a> ·
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="#cli-quick-start">CLI</a> ·
   <a href="#read-open-tabs-with-python">SDKs</a> ·
@@ -18,12 +18,12 @@
 
 ## Quick start
 
-Open the [R0Browser CLI page](https://global.r0browser.com/cli) in a profile called `Demo`, save a bookmark and find it again after a restart. Use the desktop app or [start with the CLI](#cli-quick-start). Launching a browser requires internet access and an active plan. Each new profile uses one slot.
+Open the [R0Browser CLI page](https://www.r0browser.dev/cli) in a profile called `Demo`, save a bookmark and find it again after a restart. Use the desktop app or [start with the CLI](#cli-quick-start). Launching a browser requires internet access and an active plan. Each new profile uses one slot.
 
 ### Desktop Manager
 
-1. **Install and sign in.** [Download Manager](https://global.r0browser.com/download) for Windows, macOS or Linux. Choose your region on the sign-in screen, sign in and open **Browser profiles**.
-2. **Create a profile.** Click **New profile** and name it `Demo`. Under **Advanced → Startup URL**, enter `https://global.r0browser.com/cli`. Click **Create and open**. If prompted, choose **Download and install**. The browser opens when the engine is ready.
+1. **Install and sign in.** [Download Manager](https://www.r0browser.dev/download) for Windows, macOS or Linux. International is the default. The region menu is available on systems with both a mainland China time zone and Simplified Chinese display language. Sign in and open **Browser profiles**.
+2. **Create a profile.** Click **New profile** and name it `Demo`. Under **Advanced → Startup URL**, enter `https://www.r0browser.dev/cli`. Click **Create and open**. If prompted, choose **Download and install**. The browser opens when the engine is ready.
 3. **Find your bookmark.** Bookmark the page as `Demo bookmark`. Close the window, wait for **Stopped**, then click **Open** on the same row. Search the bookmark manager for `Demo bookmark` to confirm the profile kept your data.
 
 > [!TIP]
@@ -36,7 +36,7 @@ Open the [R0Browser CLI page](https://global.r0browser.com/cli) in a profile cal
 
 </details>
 
-[User guide](https://global.r0browser.com/docs) · [GitHub releases](https://github.com/r0ysue/r0browser/releases) · [Alternative download](https://www.r0browser.com/download) · [Run from source](#run-manager-from-source)
+[User guide](https://www.r0browser.dev/docs) · [GitHub releases](https://github.com/r0ysue/r0browser/releases) · [Alternative download](https://www.r0browser.com/download) · [Run from source](#run-manager-from-source)
 
 ## CLI quick start
 
@@ -55,7 +55,7 @@ Look for `"ok": true`. This check runs offline without an account or a browser e
 <details>
 <summary><strong>No Python?</strong> Use the standalone CLI on Windows x64 or Linux x86_64</summary>
 
-The [standalone downloads](https://global.r0browser.com/download#cli-install) bundle the CLI runtime. Install the Python SDK separately to import it in your own scripts.
+The [standalone downloads](https://www.r0browser.dev/download#cli-install) bundle the CLI runtime. Install the Python SDK separately to import it in your own scripts.
 
 - **Windows** — [Verify the SHA-256 checksum](CLI.md#windows), select the option to add the CLI to PATH and reopen PowerShell. For the portable ZIP, run `.\r0browser.exe` from the extracted folder instead of `r0browser`.
 - **Linux** — Use x86_64 with glibc 2.28 or later. Follow the [Linux instructions](CLI.md#linux) to verify the archive, extract it and set PATH.
@@ -80,7 +80,7 @@ $env:R0_API_KEY = [Net.NetworkCredential]::new("", (Read-Host "R0_API_KEY" -AsSe
 read -rsp "R0_API_KEY " R0_API_KEY && export R0_API_KEY && echo
 ```
 
-For the international service, first run `r0browser account mode set global`. Use `r0browser account mode set online` for mainland China. Continue in the **same terminal**. Check for a `ready` authorization state. The `init` command downloads the engine if needed.
+Run `r0browser account mode` to check the service. International is the default. On eligible computers, use `r0browser account mode set cn` for mainland China and `r0browser account mode set global` to return to International. Continue in the **same terminal**. Check for a `ready` authorization state. The `init` command downloads the engine if needed.
 
 ```sh
 r0browser auth status --json
@@ -93,7 +93,7 @@ r0browser list
 Run this command **only if `Demo` is missing**. If you already created it in Manager, [check the data directory](CLI.md#troubleshooting) before creating another one.
 
 ```sh
-r0browser env create --name Demo --url https://global.r0browser.com/cli --no-geo
+r0browser env create --name Demo --url https://www.r0browser.dev/cli --no-geo
 ```
 
 Start the stopped profile. On a server without a desktop, use `r0browser open Demo --headless` each time you launch it.
@@ -176,7 +176,7 @@ These observations cover one machine. Scores vary with each environment and the 
 
 </details>
 
-[Check this browser](https://global.r0browser.com/tools/browser-fingerprint-test) · [Implementation](manager/env_check.py) · [Tests](manager/test_env_check.py)
+[Check this browser](https://www.r0browser.dev/tools/browser-fingerprint-test) · [Implementation](manager/env_check.py) · [Tests](manager/test_env_check.py)
 
 ## Run Manager from source
 

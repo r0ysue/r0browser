@@ -43,7 +43,15 @@ public sealed class CloudTests : IDisposable
             .On(PreviewPath, HttpStatusCode.OK, "{\"fingerprint_config\":{}}");
         var handler = new FakeHandler(router.Respond);
         string directory = NewDirectory();
-        var account = CloudAccount.ForApiKey("test-key", directory, new HttpClient(handler));
+        // This fixture verifies the international storage layout regardless of the developer's saved choice.
+        string? previous = Environment.GetEnvironmentVariable("R0_REGION");
+        CloudAccount account;
+        try
+        {
+            Environment.SetEnvironmentVariable("R0_REGION", "global");
+            account = CloudAccount.ForApiKey("test-key", directory, new HttpClient(handler));
+        }
+        finally { Environment.SetEnvironmentVariable("R0_REGION", previous); }
         var task = account.FingerprintPreviewAsync(new CloudFingerprintRequest());
         if (active == 0)
         {
@@ -58,7 +66,7 @@ public sealed class CloudTests : IDisposable
         }
         var body = JsonNode.Parse(Assert.Single(handler.Where(exchange)).Body!)!.AsObject();
         Assert.Equal("test-key", body["api_key"]!.GetValue<string>());
-        string file = Assert.Single(Directory.GetFiles(directory));
+        string file = Assert.Single(Directory.GetFiles(Path.Combine(directory, "international")));
         Assert.Equal("sdk-installation.id", Path.GetFileName(file));
         Assert.Equal(body["installation_id"]!.GetValue<string>(), File.ReadAllText(file));
         Assert.False(account.Authenticated);
@@ -211,7 +219,7 @@ public sealed class CloudTests : IDisposable
         FakeHandler handler = new FakeHandler(router.Respond);
         string directory = NewDirectory();
         CloudAccount account = AccountWithTokens(directory, handler);
-        string path = Path.Combine(directory, "cloud-account-online.json");
+        string path = Path.Combine(directory, "cloud-account-cn.json");
 
         CloudException failure = await Assert.ThrowsAsync<CloudException>(() => account.BrowserApiKeyAsync());
 
@@ -456,7 +464,8 @@ public sealed class CloudTests : IDisposable
     public void ManagerAccount_NeverWritesTheFileOfTheManager()
     {
         string root = NewDirectory();
-        string path = Path.Combine(root, "cloud-account-online.json");
+        Directory.CreateDirectory(Path.Combine(root, "international"));
+        string path = Path.Combine(root, CloudAccount.AccountFile(true));
         File.WriteAllText(path,
             "{\"installation_id\":\"abc\",\"needs_device_registration\":false," +
             "\"tokens\":{\"access_token\":\"manager-access\",\"refresh_token\":\"manager-refresh\"}}",
@@ -509,14 +518,39 @@ public sealed class CloudTests : IDisposable
     // 帮手
     // ----------------------------------------------------------------------- //
 
+    [Theory]
+    [InlineData("China Standard Time", "zh-CN", true)]
+    [InlineData("Asia/Shanghai", "zh_Hans_CN", true)]
+    [InlineData("Asia/Shanghai", "en-US", false)]
+    [InlineData("Asia/Shanghai", "zh-Hant", false)]
+    [InlineData("Asia/Singapore", "zh-CN", false)]
+    [InlineData("Asia/Taipei", "zh-CN", false)]
+    [InlineData("Etc/GMT-8", "zh-CN", false)]
+    public void BothSystemSettingsAreRequired(string zone, string language, bool eligible)
+        => Assert.Equal(eligible, CloudAccount.RegionEligible(zone, language));
+
+    [Fact]
+    public async Task LegacyChinaAccountReadsOldFileButWritesCn()
+    {
+        string root = NewDirectory();
+        File.WriteAllText(Path.Combine(root, "cloud-account-online.json"), "{\"installation_id\":\"old\"}");
+        var account = new CloudAccount(root, origin: Origin);
+        Assert.Equal("cn", (await account.InfoAsync())["mode"]?.ToString());
+        Assert.Equal("old", account.Load()["installation_id"]?.ToString());
+        account.Save(new JsonObject { ["installation_id"] = "new" });
+        Assert.True(File.Exists(Path.Combine(root, "cloud-account-cn.json")));
+        Assert.Equal("new", account.Load()["installation_id"]?.ToString());
+    }
+
     [Fact]
     public void GlobalRegionUsesSeparateManagerFile()
     {
         string root = NewDirectory();
+        Assert.True(CloudAccount.GlobalRegion(root));
         File.WriteAllText(Path.Combine(root, "cloud-mode.json"), "{\"mode\":\"global\"}");
         Assert.True(CloudAccount.GlobalRegion(root));
-        Assert.Equal("cloud-account-global.json", CloudAccount.AccountFile(true));
-        Assert.Equal("cloud-account-online.json", CloudAccount.AccountFile(false));
+        Assert.Equal(Path.Combine("international", "cloud-account-global.json"), CloudAccount.AccountFile(true));
+        Assert.Equal("cloud-account-cn.json", CloudAccount.AccountFile(false));
     }
 
     private string NewDirectory()
@@ -529,19 +563,19 @@ public sealed class CloudTests : IDisposable
 
     private static void WriteManagerFile(string root, string json)
     {
-        Directory.CreateDirectory(root);
-        File.WriteAllText(Path.Combine(root, "cloud-account-online.json"), json, new UTF8Encoding(false));
+        Directory.CreateDirectory(Path.Combine(root, "international"));
+        File.WriteAllText(Path.Combine(root, CloudAccount.AccountFile(true)), json, new UTF8Encoding(false));
     }
 
     private static JsonObject ReadAccountFile(string directory)
     {
-        return JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "cloud-account-online.json")))!
+        return JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "cloud-account-cn.json")))!
             .AsObject();
     }
 
     private CloudAccount AccountWithTokens(string directory, FakeHandler handler)
     {
-        File.WriteAllText(Path.Combine(directory, "cloud-account-online.json"),
+        File.WriteAllText(Path.Combine(directory, "cloud-account-cn.json"),
             "{\"installation_id\":\"11111111-2222-3333-4444-555555555555\"," +
             "\"needs_device_registration\":false," +
             "\"tokens\":{\"access_token\":\"access-1\",\"refresh_token\":\"refresh-1\"}}",

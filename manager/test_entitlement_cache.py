@@ -73,7 +73,7 @@ class OfflineFallbackTests(CacheTestCase):
         with tempfile.TemporaryDirectory() as folder:
             account = self.account(folder)
             account.check_launch()
-            cache = EntitlementCache(Path(folder))
+            cache = EntitlementCache(account.service_dir)
             cache.record_allow(
                 account.entitlement_identity(),
                 ALLOW['entitlement'],
@@ -91,7 +91,7 @@ class OfflineFallbackTests(CacheTestCase):
     def test_cache_older_than_the_grace_window_fails_closed(self):
         with tempfile.TemporaryDirectory() as folder:
             account = self.account(folder)
-            cache = EntitlementCache(Path(folder))
+            cache = EntitlementCache(account.service_dir)
             cache.record_allow(
                 account.entitlement_identity(),
                 ALLOW['entitlement'],
@@ -157,7 +157,7 @@ class OfflineFallbackTests(CacheTestCase):
             account.check_launch()
 
             self.assertEqual(2, account.authenticated.call_count)
-            entry = EntitlementCache(Path(folder)).load(account.entitlement_identity())
+            entry = EntitlementCache(account.service_dir).load(account.entitlement_identity())
             self.assertTrue(entry['allowed'])
             self.assertEqual(5, entry['entitlement']['total_instances'])
 
@@ -168,7 +168,7 @@ class OfflineFallbackTests(CacheTestCase):
                 account.check_launch()
                 identity = account.entitlement_identity()
 
-            written = (Path(folder) / 'entitlement-cache.json').read_text(encoding='utf-8')
+            written = (account.service_dir / 'entitlement-cache.json').read_text(encoding='utf-8')
             self.assertNotIn(FIXTURE_API_KEY, written)
             self.assertIn(key_digest(identity), written)
             self.assertNotIn('access_token', written)
@@ -188,8 +188,9 @@ class OfflineFallbackTests(CacheTestCase):
 
     def test_a_broken_cache_file_is_treated_as_no_cache(self):
         with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / 'entitlement-cache.json').write_text('{not json', encoding='utf-8')
             account = self.account(folder)
+            account.service_dir.mkdir(parents=True, exist_ok=True)
+            (account.service_dir / 'entitlement-cache.json').write_text('{not json', encoding='utf-8')
             account.authenticated = Mock(side_effect=CloudUnreachable('无法连接云端服务'))
 
             with self.assertRaises(ValueError) as caught:
@@ -378,7 +379,7 @@ class EntitlementReportTests(CacheTestCase):
         with tempfile.TemporaryDirectory() as folder:
             account = self.account(folder)
             account.check_launch()
-            data = json.loads((Path(folder) / 'entitlement-cache.json').read_text(encoding='utf-8'))
+            data = json.loads((account.service_dir / 'entitlement-cache.json').read_text(encoding='utf-8'))
             self.assertEqual(1, data['version'])
             for entry in data['entries'].values():
                 self.assertNotIn('api_key', json.dumps(entry, ensure_ascii=False))

@@ -391,6 +391,38 @@ def ui_language() -> str:
     return locale.getlocale()[0] or 'en_US'
 
 
+# Region eligibility uses OS settings, never the selected app translation or
+# a numeric UTC offset shared with other countries.
+_MAINLAND_ZONES = frozenset({
+    'China Standard Time', 'Asia/Shanghai', 'PRC', 'Asia/Chongqing',
+    'Asia/Chungking', 'Asia/Harbin', 'Asia/Urumqi', 'Asia/Kashgar',
+})
+
+
+def system_timezone() -> str:
+    if IS_WINDOWS:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Control\TimeZoneInformation'
+        ) as key:
+            return winreg.QueryValueEx(key, 'TimeZoneKeyName')[0].rstrip('\0')
+    local = Path('/etc/localtime').resolve()
+    if '/zoneinfo/' in local.as_posix():
+        return local.as_posix().split('/zoneinfo/')[-1]
+    return Path('/etc/timezone').read_text(encoding='utf-8').strip()
+
+
+def can_switch_region() -> bool:
+    try:
+        if system_timezone() not in _MAINLAND_ZONES:
+            return False
+        language = ui_language().split('.')[0].replace('_', '-').lower()
+        return language in ('zh-cn', 'zh-sg', 'zh-hans') or language.startswith('zh-hans-')
+    except (OSError, ValueError, AttributeError, RuntimeError):
+        return False
+
+
 def _linux_preferred_language() -> str:
     """Read the language of the session from the environment of the user."""
     for variable in ('LANGUAGE', 'LC_ALL', 'LC_MESSAGES', 'LANG'):

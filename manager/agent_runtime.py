@@ -93,7 +93,7 @@ def status(server):
 
 
 def endpoint(server):
-    return server.DATA / 'agent-runtime.json'
+    return server.cloud.service_dir / 'agent-runtime.json'
 
 
 def _secret(server, key, nonce):
@@ -152,7 +152,7 @@ def call(server, operation, arguments):
     conn = _client(server, key)
     if conn is None and start:
         # Serialize competing cold starts. The child holds a distinct lifetime lock.
-        with ProcessFileLock(server.DATA / 'agent-start.lock', timeout=20):
+        with ProcessFileLock(server.cloud.service_dir / 'agent-start.lock', timeout=20):
             conn = _client(server, key)
             if conn is None:
                 command = [sys.executable]
@@ -164,6 +164,7 @@ def call(server, operation, arguments):
                         'creationflags': subprocess.CREATE_NO_WINDOW
                         | subprocess.CREATE_NEW_PROCESS_GROUP
                     }
+                server.cloud.check_launch_region()
                 proc = subprocess.Popen(
                     command + ['--agent-runtime'],
                     env=dict(os.environ, R0_API_KEY=key),
@@ -287,7 +288,7 @@ def run(server):
     server.cloud.cli_key = key
     secret = _secret(server, key, nonce)
     with (
-        ProcessFileLock(server.DATA / 'agent.lock', timeout=0),
+        ProcessFileLock(server.cloud.service_dir / 'agent.lock', timeout=0),
         Listener(('127.0.0.1', 0), backlog=12, authkey=secret) as listener,
     ):
         temp = path.with_suffix('.tmp')

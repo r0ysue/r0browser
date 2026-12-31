@@ -46,7 +46,7 @@ internal static class CliRuntime
     {
         string? url = Environment.GetEnvironmentVariable("R0_CLI_BASE_URL");
         if (string.IsNullOrEmpty(url)) url = CloudAccount.GlobalRegion()
-            ? "https://global.r0browser.com/cli-packages/"
+            ? "https://download.r0browser.dev/cli-packages/"
             : "https://www.r0browser.com/cli-packages/";
         if (!Uri.TryCreate(url.TrimEnd('/') + "/", UriKind.Absolute, out Uri? origin) ||
             !(origin.Scheme == Uri.UriSchemeHttps ||
@@ -142,6 +142,7 @@ internal static class CliRuntime
 
     internal static async Task InstallAsync(string? version, CancellationToken token)
     {
+        string region = CloudAccount.GlobalRegion() ? "global" : "cn";
         var start = new ProcessStartInfo(await GetPathAsync(token))
         {
             UseShellExecute = false,
@@ -152,6 +153,7 @@ internal static class CliRuntime
             StandardErrorEncoding = System.Text.Encoding.UTF8,
             ArgumentList = { "--json", "install", "--no-activate" },
         };
+        start.Environment["R0_REGION"] = region;
         if (!string.IsNullOrEmpty(version))
         {
             start.ArgumentList.Add("--version");

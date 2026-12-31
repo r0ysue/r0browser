@@ -286,6 +286,95 @@ class KernelNavigationTests(unittest.TestCase):
         expect(self.page.get_by_role('progressbar')).to_have_attribute('value', '25')
         return progress
 
+    def test_region_control_follows_backend_on_main_and_sign_in_pages(self):
+        switcher = self.page.locator('select[aria-label="服务模式"]')
+        expect(switcher).to_have_count(0)
+        for signed_in in (True, False):
+            if not signed_in:
+                self.page.route('**/api/cloud/info', lambda route: route.fulfill(
+                    json={'required': True, 'signed_in': False, 'mode': 'global'}
+                ))
+            for visible in (True, False):
+                self.page.route('**/api/cloud/mode', lambda route: route.fulfill(json={
+                    'mode': 'global', 'origin': 'https://api.r0browser.dev',
+                    'switchable': visible, 'allow_local': False,
+                }))
+                with self.page.expect_response('**/api/cloud/mode'):
+                    self.page.reload()
+                self.page.wait_for_load_state('networkidle')
+                if visible:
+                    expect(switcher).to_be_visible()
+                    expect(switcher).to_have_value('global')
+                    expect(switcher.locator('option')).to_have_count(2)
+                else:
+                    expect(switcher).to_have_count(0)
+                self.page.unroute('**/api/cloud/mode')
+
+    def test_region_change_requires_confirmation_on_both_screens(self):
+        current = 'global'
+        changes = []
+
+        def mode(route):
+            nonlocal current
+            if route.request.method == 'POST':
+                current = route.request.post_data_json['mode']
+                changes.append(current)
+            route.fulfill(json={'mode': current, 'switchable': True, 'origin': self.origin})
+
+        self.page.route('**/api/cloud/mode', mode)
+        self.page.reload()
+        switcher = self.page.get_by_role('combobox', name='服务模式')
+        switcher.select_option('cn')
+        warning = self.page.get_by_role('dialog', name='切换到国内线路？')
+        expect(warning).to_contain_text('账号与数据互不相通')
+        expect(warning).to_contain_text('订阅和 API Key 不能跨线路使用')
+        expect(switcher).to_have_value('global')
+        warning.get_by_role('button', name='取消').click()
+        expect(warning).to_have_count(0)
+        self.assertEqual(changes, [])
+        switcher.select_option('cn')
+        warning.get_by_role('button', name='确认切换').click()
+        expect(switcher).to_have_value('cn')
+        self.assertEqual(changes, ['cn'])
+
+        self.page.route('**/api/cloud/info', lambda route: route.fulfill(
+            json={'required': True, 'signed_in': False, 'mode': current}
+        ))
+        self.page.evaluate("localStorage.setItem('r0-manager-language', 'en')")
+        self.page.reload()
+        switcher = self.page.get_by_role('combobox', name='Service mode')
+        switcher.select_option('global')
+        warning = self.page.get_by_role('dialog', name='Switch to International?')
+        expect(warning).to_contain_text('separate accounts and data')
+        self.page.keyboard.press('Escape')
+        expect(warning).to_have_count(0)
+        expect(switcher).to_have_value('cn')
+        self.assertEqual(changes, ['cn'])
+        switcher.select_option('global')
+        warning.get_by_role('button', name='Confirm switch').click()
+        expect(switcher).to_have_value('global')
+        self.assertEqual(changes, ['cn', 'global'])
+
+    def test_region_change_error_preserves_current_mode(self):
+        message = '请先关闭正在运行的浏览器环境，再切换服务模式'
+
+        def mode(route):
+            if route.request.method == 'POST':
+                route.fulfill(status=400, json={'error': message})
+            else:
+                route.fulfill(json={'mode': 'global', 'switchable': True, 'origin': self.origin})
+
+        self.page.route('**/api/cloud/mode', mode)
+        self.page.reload()
+        switcher = self.page.get_by_role('combobox', name='服务模式')
+        switcher.select_option('cn')
+        warning = self.page.get_by_role('dialog', name='切换到国内线路？')
+        warning.get_by_role('button', name='确认切换').click()
+        expect(warning.get_by_role('alert')).to_have_text(message)
+        warning.get_by_role('button', name='取消').click()
+        expect(warning).to_have_count(0)
+        expect(switcher).to_have_value('global')
+
     def test_profile_list_shows_each_kernel_version_and_the_local_default(self):
         pinned = '159.0.8154.105'
         self.job.update(status='completed', progress=100)

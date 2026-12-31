@@ -234,8 +234,8 @@ class ResolutionOrderTest(CredentialsTestCase):
 
     def test_a_key_this_module_saved_is_reused_without_any_request(self):
         library = self.data / credentials.LIBRARY_DIR
-        library.mkdir(parents=True)
-        (library / credentials.KEY_FILE).write_text(fake_crypt(FIXTURE_API_KEY), encoding='utf-8')
+        (library / 'international').mkdir(parents=True)
+        (library / 'international' / credentials.KEY_FILE).write_text(fake_crypt(FIXTURE_API_KEY), encoding='utf-8')
         StubAccount.responses = {}
         self.patch_prompts()
 
@@ -243,6 +243,18 @@ class ResolutionOrderTest(CredentialsTestCase):
 
         self.assertEqual(FIXTURE_API_KEY, result.api_key)
         self.assertEqual('library-key', result.source)
+        self.assertEqual([], StubAccount.calls)
+
+    def test_an_explicit_manager_root_keeps_its_own_region(self):
+        alternate = self.data / 'alternate'
+        library = alternate / credentials.LIBRARY_DIR
+        library.mkdir(parents=True)
+        (alternate / 'cloud-mode.json').write_text('{"mode":"cn"}')
+        (library / credentials.KEY_FILE).write_text(fake_crypt(FIXTURE_API_KEY), encoding='utf-8')
+        with mock.patch.object(sys.modules[CloudAccount.__module__], 'can_switch_region', return_value=True):
+            result = credentials.obtain(data_dir=alternate, interactive=False)
+        self.assertEqual('library-key', result.source)
+        self.assertEqual(FIXTURE_API_KEY, result.api_key)
         self.assertEqual([], StubAccount.calls)
 
     def test_an_account_this_module_saved_is_reused_without_prompting(self):
@@ -368,7 +380,7 @@ class InteractiveTest(CredentialsTestCase):
         self.assertEqual([], StubAccount.calls)
         library = self.data / credentials.LIBRARY_DIR
         self.assertEqual(FIXTURE_API_KEY, credentials._read_stored_key(self.modules, library))
-        self.assertEqual(['api-key'], sorted(item.name for item in library.rglob('*')))
+        self.assertEqual(['api-key'], sorted(item.name for item in library.rglob('*') if item.is_file()))
 
     def test_a_sign_in_reveals_the_default_key(self):
         self.patch_prompts(['2', FIXTURE_EMAIL], [FIXTURE_PASSWORD])
@@ -451,7 +463,7 @@ class SecretHygieneTest(CredentialsTestCase):
     def test_the_stored_key_file_is_not_the_key(self):
         self.obtain(email=FIXTURE_EMAIL, password=FIXTURE_PASSWORD)
 
-        path = self.data / credentials.LIBRARY_DIR / credentials.KEY_FILE
+        path = self.data / credentials.LIBRARY_DIR / 'international' / credentials.KEY_FILE
         raw = path.read_text(encoding='utf-8')
         self.assertNotIn(FIXTURE_API_KEY, raw)
         self.assertEqual(FIXTURE_API_KEY, fake_crypt(raw, True))
@@ -459,7 +471,7 @@ class SecretHygieneTest(CredentialsTestCase):
     def test_the_stored_account_file_carries_no_plaintext_token(self):
         self.obtain(email=FIXTURE_EMAIL, password=FIXTURE_PASSWORD)
 
-        path = self.data / credentials.LIBRARY_DIR / 'cloud-account-online.json'
+        path = self.data / credentials.LIBRARY_DIR / 'international' / 'cloud-account-global.json'
         stored = path.read_text(encoding='utf-8')
         self.assertIn('secret', stored)
         for secret in SECRETS:

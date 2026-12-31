@@ -50,9 +50,9 @@ class KeyLaunchTests(unittest.TestCase):
                 self.assertNotIn('api_key', calls[2].args[1])
                 self.assertEqual(calls[0].args[1]['installation_id'], calls[3].args[1]['installation_id'])
                 self.assertEqual(len(calls), 5)
-            identity = Path(directory) / 'sdk-installation.id'
+            identity = account.service_dir / 'sdk-installation.id'
             self.assertEqual(identity.read_text(), calls[0].args[1]['installation_id'])
-            self.assertFalse((Path(directory) / 'cli-owner.json').exists())
+            self.assertFalse((account.service_dir / 'cli-owner.json').exists())
             self.assertFalse(account.path.exists())
 
     def test_explicit_config_does_not_exchange_the_key(self):
@@ -472,11 +472,14 @@ class CommandTests(unittest.TestCase):
     def test_a_key_that_is_missing_is_not_written(self):
         self.assertNotIn(launcher.ENV_API_KEY, launcher._kernel_env(''))
 
-    def test_the_api_base_of_the_kernel_is_only_written_when_there_is_one(self):
-        self.assertNotIn('--r0-api-base=', ' '.join(self._command()))
-        self.assertIn(
-            '--r0-api-base=https://example.test', self._command(api_base='https://example.test')
-        )
+    def test_no_service_endpoint_can_be_passed_to_the_kernel(self):
+        with patch.dict('os.environ', {'R0_REGION': 'global', 'R0_CLOUD_API': ''}):
+            self.assertEqual(self._command(), self._command(api_base='https://api.r0browser.dev'))
+            self.assertNotIn('r0-api-base', ' '.join(self._command()))
+            with self.assertRaisesRegex(ValueError, 'R0_REGION'):
+                self._command(api_base='https://example.test')
+        with self.assertRaisesRegex(ValueError, 'r0-api-base'):
+            self._command(extra_args=['--r0-api-base=https://example.test'])
 
     def test_the_debugging_address_is_written_the_way_the_manager_writes_it(self):
         # The kernel binds the loopback interface whatever it is told, so this
@@ -775,7 +778,7 @@ class CloudLoginTests(unittest.TestCase):
 
     def _install_fake_modules(self, account_class):
         launcher._MODULES['platform_compat'] = types.SimpleNamespace(
-            crypt=lambda *args, **kwargs: ''
+            DATA=Path.cwd(), crypt=lambda *args, **kwargs: ''
         )
         launcher._MODULES['cloud'] = types.SimpleNamespace(CloudAccount=account_class)
         launcher._MODULES['package'] = None
@@ -789,7 +792,7 @@ class CloudLoginTests(unittest.TestCase):
         seen = {}
 
         class FakeAccount:
-            def __init__(self, data_dir, crypt, online_only=False):
+            def __init__(self, data_dir, crypt, online_only=False, settings_root=None):
                 seen['dir'] = Path(data_dir)
                 seen['online_only'] = online_only
 

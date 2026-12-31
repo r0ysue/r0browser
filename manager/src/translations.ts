@@ -111,6 +111,14 @@ const translations: Record<string, string> = {
   "无法打开个人中心，请在官网查看。":
     "Could not open your account. Visit the website to view it.",
   服务模式: "Service mode",
+  "切换到国内线路？": "Switch to Mainland China?",
+  "切换到国际线路？": "Switch to International?",
+  "国际线路和国内线路的账号与数据互不相通。":
+    "International and Mainland China have separate accounts and data.",
+  "订阅和 API Key 不能跨线路使用。原有浏览器环境会保留，切回原线路即可查看。":
+    "Subscriptions and API keys only work in their original region. Your browser profiles are saved there. Switch back to access them.",
+  确认切换: "Confirm switch",
+  "正在切换…": "Switching…",
   上线模式: "Online mode",
   中国大陆: "Mainland China",
   本地模式: "Local mode",

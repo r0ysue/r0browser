@@ -184,7 +184,7 @@ async function loadPlaywright() {
  * @param {boolean} [options.debug]
  * @param {boolean} [options.noSandbox]
  * @param {boolean} [options.cloud]
- * @param {string} [options.apiBase]
+ * @param {string} [options.apiBase] deprecated, only checks the selected service
  * @param {string} [options.cdpHost] the kernel binds the loopback interface whatever it is given
  * @param {number} [options.cdpPort]
  * @param {string} [options.cdpUrl] connect to a kernel that is already running

@@ -33,8 +33,8 @@ def browser_login(args, server):
         )
     site = {
         'local': 'http://localhost:3000',
-        'online': 'https://www.r0browser.com',
-        'global': 'https://global.r0browser.com',
+        'cn': 'https://www.r0browser.com',
+        'global': 'https://www.r0browser.dev',
     }[server.cloud.mode]
     url = site + '/account/cli'
     print(

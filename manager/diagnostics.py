@@ -400,7 +400,9 @@ def entitlement_report(cloud, data_dir, *, identity=None, now=None, include_seat
             identity = cloud.entitlement_identity()
         except Exception:
             identity = ''
-    decision = EntitlementCache(data_dir).evaluate(identity, now=now)
+    location = getattr(cloud, 'service_dir', None)
+    cache = EntitlementCache(location if isinstance(location, Path) else data_dir)
+    decision = cache.evaluate(identity, now=now)
     entry = decision.get('entry') or {}
     denial = {'code': '', 'message': ''}
     if decision['state'] == 'denied':

@@ -4,6 +4,16 @@
 
 Use the CLI to manage local browser profiles and the Python SDK to work with their tabs. Both run without the desktop Manager. Each profile keeps its own cookies, site data and settings on this computer.
 
+### Service region in the new client
+
+New installations start on International. Run `r0browser account mode` to check the selected service. The Manager and CLI offer a China option only when the operating system uses both a mainland China time zone and Simplified Chinese display language. In any other configuration a saved China selection is ignored and an explicit China request fails before connecting. The application language and IP address do not affect this decision.
+
+On eligible machines, `r0browser account mode set cn` saves China and `r0browser account mode set global` saves International. To select a service for a single command, use `--region cn` or `--region global`. Scripts can set `R0_REGION=cn` or `R0_REGION=global`. Use a separate API key for each service. Switching regions keeps the other region's accounts, profiles and proxies on disk.
+
+For China, Manager and CLI probe `api.r0browser.com` and `api-global.r0browser.com` without credentials and use the first healthy endpoint for sign-in and launch authorization. Both serve the same China account. The origin in `account mode` remains the canonical service address. International accounts use only `api.r0browser.dev`. Payments and downloads keep their existing endpoints.
+
+Use `cn` in commands and scripts. Both `cloud-mode.json` and `r0browser account mode --json` use `"mode": "cn"` for China. Existing preferences from older clients are read automatically.
+
 **[Download CLI 0.3.4](https://www.r0browser.com/download#cli-install)** · [Windows x64 EXE](https://www.r0browser.com/cli-packages/R0Browser-CLI-Setup-0.3.4-x64.exe) · [Windows x64 ZIP](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.4-windows-x64.zip) · [Linux x64 tar.gz](https://www.r0browser.com/cli-packages/r0browser-cli-0.3.4-linux-x64.tar.gz)
 
 Choose one installation method. The standalone packages include a private runtime. Install from source if you also need the Python SDK. The browser engine downloads separately.

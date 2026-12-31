@@ -82,7 +82,7 @@ $env:R0_API_KEY = [Net.NetworkCredential]::new("", (Read-Host "R0_API_KEY" -AsSe
 read -rsp "R0_API_KEY " R0_API_KEY && export R0_API_KEY && echo
 ```
 
-在**同一终端**继续。授权状态应为 `ready`。`init` 会检查授权并按需下载浏览器内核。使用国际站时，先运行 `r0browser account mode set global`。切回国内站用 `r0browser account mode set online`。
+在**同一终端**继续。先用 `r0browser account mode` 查看当前线路。新装默认走国际站。只有电脑使用中国大陆时区且系统显示语言为简体中文，才能用 `r0browser account mode set cn` 选择国内站，或用 `r0browser account mode set global` 切回国际站。请使用对应站点的 API Key。授权状态应为 `ready`。`init` 会检查授权并按需下载浏览器内核。
 
 ```sh
 r0browser auth status --json

@@ -61,11 +61,7 @@ ENV_PASSWORD = 'R0_PASSWORD'
 # The public site. The account centre of that site shows the default API key of
 # a signed-in user, which is the only place a key can be read without a session
 # of this library.
-SITE_URL = (
-    'https://global.r0browser.com/'
-    if os.getenv('R0_REGION', '').strip().lower() == 'global'
-    else 'https://www.r0browser.com/'
-)
+SITE_URL = 'https://www.r0browser.dev/'
 # The directory this module owns under the data root of the manager. It holds
 # the same files the manager writes for itself, encrypted the same way, so a
 # session of the desktop client is never touched by this module.
@@ -105,6 +101,13 @@ class Credentials:
 
 def guidance():
     """Return the non-secret text that lists every way to obtain a key."""
+    site = SITE_URL
+    try:
+        modules = _modules()
+        if _account(modules, modules['platform_compat'].DATA, read_only=True).mode == 'cn':
+            site = 'https://www.r0browser.com/'
+    except (CredentialError, ValueError, OSError):
+        pass
     return '\n'.join(
         [
             '可以按下面任意一种方式取得 API Key：',
@@ -114,7 +117,7 @@ def guidance():
             % (ENV_EMAIL, ENV_PASSWORD),
             '  4. 在 R0Browser 桌面管理器里登录云端账号，本库会直接复用它保存在本机的账号',
             '  5. 在交互式终端里运行本库，按提示粘贴 API Key、用邮箱密码登录或注册新账号',
-            '  6. 在 R0Browser 官网（%s）注册账号，登录后在账号中心查看默认 API Key' % SITE_URL,
+            '  6. 在 R0Browser 官网（%s）注册账号，登录后在账号中心查看默认 API Key' % site,
         ]
     )
 
@@ -231,7 +234,7 @@ def _workspace(library_dir, persist):
 
 def _read_stored_key(modules, directory):
     """Return the key this module saved earlier, or an empty string."""
-    path = Path(directory) / KEY_FILE
+    path = _account(modules, directory, read_only=True).service_dir / KEY_FILE
     crypt = modules['platform_compat'].crypt
     try:
         if not path.is_file():
@@ -249,7 +252,7 @@ def _store_key(modules, directory, key, persist, notes, secrets):
     """Save a key the way the manager saves its own local secrets."""
     if not persist or not key:
         return False
-    directory = Path(directory)
+    directory = _account(modules, directory, read_only=True).service_dir
     try:
         directory.mkdir(parents=True, exist_ok=True)
         target = directory / KEY_FILE
@@ -272,8 +275,9 @@ def _account(modules, directory, read_only=False):
     platform_compat = modules['platform_compat']
     base = modules['cloud'].CloudAccount
     directory = Path(directory)
+    settings_root = modules.get('settings_root', platform_compat.DATA)
     if not read_only:
-        return base(directory, platform_compat.crypt, online_only=True)
+        return base(directory, platform_compat.crypt, online_only=True, settings_root=settings_root)
 
     class ReadOnlyAccount(base):
         """The account of a store that must not be modified."""
@@ -293,7 +297,9 @@ def _account(modules, directory, read_only=False):
         def _clear_diagnostic_queue(self):
             return None
 
-    return ReadOnlyAccount(directory, platform_compat.crypt, online_only=True)
+    return ReadOnlyAccount(
+        directory, platform_compat.crypt, online_only=True, settings_root=settings_root
+    )
 
 
 # ── cloud ───────────────────────────────────────────────────────────────────
@@ -449,6 +455,11 @@ def obtain(
 
 def _resolve(modules, api_key, email, password, interactive, persist, data_dir, notes, secrets):
     """Run the resolution order of :func:`obtain`."""
+    manager_dir = Path(data_dir) if data_dir else Path(modules['platform_compat'].DATA)
+    # Nested library stores follow the selected installation, including a
+    # caller-supplied data directory. Never change the process-wide modules.
+    modules = dict(modules, settings_root=manager_dir)
+    manager_account = _account(modules, manager_dir, read_only=True)
     explicit = _clean_key(api_key)
     if explicit:
         return Credentials(explicit, 'argument')
@@ -456,10 +467,8 @@ def _resolve(modules, api_key, email, password, interactive, persist, data_dir, 
     if from_env:
         return Credentials(from_env, 'env:' + ENV_API_KEY)
 
-    manager_dir = Path(data_dir) if data_dir else Path(modules['platform_compat'].DATA)
     library_dir = _library_dir(modules, data_dir)
 
-    manager_account = _account(modules, manager_dir, read_only=True)
     key = _reveal(manager_account, notes, secrets, '管理器已保存的云端账号')
     if key:
         return Credentials(key, 'manager-account', manager_account)

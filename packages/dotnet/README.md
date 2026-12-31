@@ -16,7 +16,7 @@ await page.GotoAsync("https://example.com");
 Console.WriteLine(await page.TitleAsync());
 ```
 
-Set `R0_API_KEY` through a secret store before starting the script. Set `R0_REGION=global` for the international service. Windows x64 can install a
+Set `R0_API_KEY` through a secret store before starting the script. International is the default. `R0_REGION=cn` requires both a mainland China time zone and Simplified Chinese system display language. Use `R0_REGION=global` to override a saved China selection. Windows x64 can install a
 missing engine on first use. The SDK checks the CLI in the default per-user
 Setup directory, then the shared Node.js and .NET cache. If neither matches
 the pinned runtime, it fetches the portable ZIP and verifies its SHA-256.

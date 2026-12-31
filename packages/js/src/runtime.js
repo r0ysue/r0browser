@@ -15,7 +15,7 @@ const limit = 128 * 1024 * 1024;
 
 function archiveUrl() {
   const base = process.env.R0_CLI_BASE_URL || (globalRegion()
-    ? 'https://global.r0browser.com/cli-packages/'
+    ? 'https://download.r0browser.dev/cli-packages/'
     : 'https://www.r0browser.com/cli-packages/');
   const url = new URL(base);
   const local = url.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname);
@@ -119,8 +119,11 @@ export async function installKernel(version) {
   const args = ['--json', 'install', '--no-activate'];
   if (version) args.push('--version', version);
   try {
+    const region = globalRegion() ? 'global' : 'cn';
     const cli = await cliPath();
-    const { stdout } = await execute(cli, args, { windowsHide: true, timeout: 1900000 });
+    const { stdout } = await execute(cli, args, {
+      windowsHide: true, timeout: 1900000, env: { ...process.env, R0_REGION: region },
+    });
     if (JSON.parse(stdout).status !== 'completed') throw new Error('Installation did not finish');
   } catch (error) {
     throw new KernelNotFoundError('Kernel installation failed. ' + (error.stderr || error.message));

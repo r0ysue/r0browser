@@ -111,7 +111,7 @@ class LoginRecoveryUITests(harness.KernelNavigationTests):
         expect(heading).to_have_count(0)
 
     def test_network_check_before_sign_in_is_independent_of_the_form(self):
-        self.cloud_session = {'signed_in': False, 'required': True, 'mode': 'online'}
+        self.cloud_session = {'signed_in': False, 'required': True, 'mode': 'cn'}
         self.page.reload()
         calls = []
 

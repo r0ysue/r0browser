@@ -7,11 +7,13 @@ import ssl
 import threading
 import time
 import uuid
+from http.client import HTTPException
 from pathlib import Path
 from urllib import request, error, parse
-from auth_network_log import AUTH_PATHS, AuthNetworkLog
+from auth_network_log import AuthNetworkLog
+import cn_transport
 from secure_tls import open_request
-from platform_compat import IS_WINDOWS, IS_MACOS, IS_LINUX, KERNEL_PLATFORM_ID, ProcessFileLock
+from platform_compat import IS_WINDOWS, IS_MACOS, IS_LINUX, KERNEL_PLATFORM_ID, ProcessFileLock, can_switch_region
 from denial import describe as describe_denial
 from entitlement_cache import EntitlementCache, key_digest
 
@@ -59,6 +61,7 @@ class CloudUnreachable(ValueError):
     """
 
     unreachable = True
+    no_failover = False
 
 
 def _number(value):
@@ -101,10 +104,53 @@ def normalize_seats(payload):
     }
 
 
+REGION_RESTRICTED = (
+    '国内线路仅适用于中国大陆时区且系统界面语言为简体中文的电脑。'
+    ' The China region requires a mainland China time zone and Simplified Chinese system language.'
+)
+
+
+def selected_mode(root, *, online_only=True):
+    region = os.getenv('R0_REGION', '').strip().lower()
+    if region not in ('', 'cn', 'global'):
+        raise ValueError('R0_REGION must be cn or global')
+    configured = os.environ.get('R0_CLOUD_API', '').rstrip('/')
+    eligible = can_switch_region()
+    if not eligible and (region == 'cn' or configured == CloudAccount.origins['cn']):
+        raise ValueError(REGION_RESTRICTED)
+    if region:
+        return region
+    default = 'global'
+    if not online_only and configured:
+        if configured not in CloudAccount.origins.values():
+            raise ValueError('R0_CLOUD_API must be a supported server URL')
+        default = next(key for key, url in CloudAccount.origins.items() if url == configured)
+    if not eligible:
+        return 'global'
+    try:
+        saved = json.loads((Path(root) / 'cloud-mode.json').read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return default
+    except (ValueError, OSError):
+        return 'global'
+    mode = saved.get('mode') if isinstance(saved, dict) else None
+    if mode == 'online':  # Legacy files only. Never accept this as a switch command.
+        return 'cn'
+    if mode in ('cn', 'global') or (mode == 'local' and not online_only):
+        return mode
+    return 'global'
+
+
 class CloudAccount:
-    def __init__(self, data: Path, crypt, *, online_only=False):
+    origins = {
+        'local': 'http://127.0.0.1:8088',
+        'cn': cn_transport.MAINLAND,
+        'global': 'https://api.r0browser.dev',
+    }
+
+    def __init__(self, data: Path, crypt, *, online_only=False, settings_root=None):
         self.data_dir = data
-        self.settings_path = data / 'cloud-mode.json'
+        self.settings_path = (settings_root or data) / 'cloud-mode.json'
         self.crypt = crypt
         self.lock = threading.RLock()
         self.auth_network_log = AuthNetworkLog(data)
@@ -113,27 +159,7 @@ class CloudAccount:
         self._cli_until = 0.0
         self._cli_binding = None
         self.online_only = bool(online_only)
-        self.origins = {
-            'local': 'http://127.0.0.1:8088',
-            'online': 'https://api.r0browser.com',
-            'global': 'https://api-global.r0browser.com',
-        }
-        mode = 'online'
-        if not self.online_only:
-            configured = os.environ.get('R0_CLOUD_API', '').rstrip('/')
-            if configured and configured not in self.origins.values():
-                raise ValueError('R0_CLOUD_API must be a supported server URL')
-            mode = next((key for key, url in self.origins.items() if url == configured), mode)
-        if self.settings_path.exists():
-            saved = json.loads(self.settings_path.read_text(encoding='utf-8')).get('mode', mode)
-            if not self.online_only or saved in ('online', 'global'):
-                mode = saved
-        region = os.getenv('R0_REGION', '').strip().lower()
-        if region:
-            if region not in ('cn', 'global'):
-                raise ValueError('R0_REGION must be cn or global')
-            mode = 'global' if region == 'global' else 'online'
-        self._select_mode(mode)
+        self._select_mode(selected_mode(self.settings_path.parent, online_only=self.online_only))
         self.required = os.environ.get('R0_CLOUD_REQUIRED', 'true').lower() != 'false'
         # What the service said about the sampled generator, and when it said
         # it. The answer is kept for a while, because it is asked for every
@@ -141,19 +167,30 @@ class CloudAccount:
         self._sampled_capability = None
         self._sampled_capability_at = 0.0
 
+    def directory_for(self, mode):
+        return self.data_dir / 'international' if mode == 'global' else self.data_dir
+
+    def check_launch_region(self):
+        """Avoid using a stale account key after another process changes the region."""
+        if self.mode in ('global', 'cn') and self.mode != selected_mode(self.settings_path.parent):
+            raise ValueError('线路已变更，请重新打开管理器或重新运行命令。 Service region changed, please restart.')
+
     def _select_mode(self, mode):
         if mode not in self.origins:
             raise ValueError('无效的服务模式')
         self.mode = mode
         self.origin = self.origins[mode]
-        # Legacy accounts belong only to the local environment. Never send them to production.
-        self.path = self.data_dir / (
+        self._cn_transport = cn_transport.ChinaTransport() if mode == 'cn' else None
+        # The old global endpoint shared the domestic database. Never send its
+        # root-level cloud-account-global.json to the independent .dev service.
+        self.service_dir = self.directory_for(mode)
+        self.path = self.service_dir / (
             'cloud-account.json' if mode == 'local' else f'cloud-account-{mode}.json'
         )
 
     def _same_service(self, mode):
-        # Both production entry points use the same workspace IDs. Sessions stay separate.
-        return mode == self.mode or (mode in ('online', 'global') and self.mode in ('online', 'global'))
+        # Existing CLI bindings predate the cn name.
+        return mode == self.mode or (self.mode == 'cn' and mode == 'online')
 
     def _clear_diagnostic_queue(self):
         try:
@@ -163,33 +200,55 @@ class CloudAccount:
 
     def mode_info(self):
         with self.lock:
-            return {'mode': self.mode, 'origin': self.origin, 'switchable': not self.online_only}
+            return {
+                'mode': self.mode, 'origin': self.origin,
+                'switchable': can_switch_region() and not os.getenv('R0_REGION', '').strip(),
+                'allow_local': not self.online_only,
+            }
+
+    def validate_mode(self, mode):
+        if self.online_only and mode not in ('cn', 'global'):
+            raise ValueError('发布版本仅支持上线模式')
+        if not isinstance(mode, str) or mode not in self.origins:
+            raise ValueError('无效的服务模式')
+        if mode != 'global' and not can_switch_region():
+            raise ValueError(REGION_RESTRICTED)
+        if mode != self.mode and os.getenv('R0_REGION', '').strip():
+            raise ValueError('Unset R0_REGION before switching service regions')
 
     def set_mode(self, mode):
         with self.lock:
-            if self.online_only and mode not in ('online', 'global'):
-                raise ValueError('发布版本仅支持上线模式')
-            if mode == self.mode:
+            self.validate_mode(mode)
+            # An explicit "set cn" upgrades a legacy preference even when the
+            # account is already selected. A temporary override never persists.
+            if mode == self.mode and (mode != 'cn' or os.getenv('R0_REGION', '').strip()):
                 return self.mode_info()
-            if os.getenv('R0_REGION', '').strip():
-                raise ValueError('Unset R0_REGION before switching service regions')
-            if mode not in self.origins:
-                raise ValueError('无效的服务模式')
-            temp = self.settings_path.with_suffix('.tmp')
+            temp = self.settings_path.with_suffix(f'.{os.getpid()}.tmp')
             temp.write_text(json.dumps({'mode': mode}), encoding='utf-8')
             temp.replace(self.settings_path)
+            if mode == self.mode:
+                return self.mode_info()
             self._clear_diagnostic_queue()
             self._select_mode(mode)
+            self.cli_key = ''
             self._cli_binding = None
             self._cli_grant = {}
             self._cli_until = 0.0
             self._sampled_capability = None
             return self.mode_info()
 
+    def _account_for_read(self):
+        # Do not move a file opened by a read-only SDK. The next save always
+        # uses the canonical name, even after logout or token invalidation.
+        if self.mode == 'cn' and not self.path.exists():
+            return self.service_dir / 'cloud-account-online.json'
+        return self.path
+
     def load(self):
-        if self.path.exists():
+        path = self._account_for_read()
+        if path.exists():
             try:
-                data = json.loads(self.path.read_text(encoding='utf-8'))
+                data = json.loads(path.read_text(encoding='utf-8'))
             except (OSError, ValueError):
                 data = {}
             if data.get('secret'):
@@ -204,7 +263,7 @@ class CloudAccount:
                     data['tokens'] = {}
                     data['needs_device_registration'] = True
             return data
-        binding = self.data_dir / 'cli-owner.json'
+        binding = self.service_dir / 'cli-owner.json'
         if binding.is_file():
             owner = json.loads(binding.read_text(encoding='utf8'))
             if self._same_service(owner['mode']):
@@ -215,9 +274,15 @@ class CloudAccount:
         disk = {k: v for k, v in data.items() if k not in ('tokens', 'secret')}
         if data.get('tokens'):
             disk['secret'] = self.crypt(json.dumps(data['tokens']))
+        self.service_dir.mkdir(parents=True, exist_ok=True)
         temp = self.path.with_suffix('.tmp')
         temp.write_text(json.dumps(disk), encoding='utf-8')
         temp.replace(self.path)
+
+    def public_plans(self):
+        with self.lock:
+            path = 'public/global-passes' if self.mode == 'global' else 'public/plans'
+            return self.http(path)
 
     def http(self, path, body=None, token=None, user_agent=None):
         with self.lock:
@@ -226,9 +291,24 @@ class CloudAccount:
     def _http(self, path, body=None, token=None, user_agent=None):
         with self.lock:
             origin, mode = self.origin, self.mode
+            router = self._cn_transport if cn_transport.uses_china_transport(path) else None
+            if router:
+                origin = router.select()
+        try:
+            return self._send(origin, mode, path, body, token, user_agent)
+        except CloudUnreachable as exc:
+            if not router or exc.no_failover:
+                raise
+            alternate = router.failover()
+            # A login, token exchange, reservation or other write might have
+            # already committed. Only repeat queries known to be safe.
+            if path not in cn_transport.READ_ONLY:
+                raise
+            return self._send(alternate, mode, path, body, token, user_agent)
+
+    def _send(self, origin, mode, path, body, token, user_agent):
         headers = {'Content-Type': 'application/json', 'X-R0-Client': 'desktop'}
-        if user_agent:
-            headers['User-Agent'] = user_agent[:1000]
+        headers['User-Agent'] = (user_agent or 'R0Browser-Manager/1')[:1000]
         if token:
             headers['Authorization'] = 'Bearer ' + token
         req = request.Request(
@@ -242,7 +322,8 @@ class CloudAccount:
         outcome = 'response_error'
         network_failure = None
         try:
-            with open_request(req, timeout=10) as res:
+            timeout = 5 if mode == 'cn' and path in cn_transport.READ_ONLY else 10
+            with open_request(req, timeout=timeout) as res:
                 status = getattr(res, 'status', None)
                 phase = 'response_body'
                 value = json.load(res)
@@ -256,21 +337,23 @@ class CloudAccount:
                 message = json.load(exc).get('error', '云端请求失败')
             except Exception:
                 message = '云端请求失败'
-            # A service that is up but broken cannot answer either, so it is
-            # reported the same way as a network failure. Every status below
-            # 500 is an answer of the service and stays a plain refusal.
-            failure = CloudUnreachable(message) if exc.code >= 500 else ValueError(message)
+            # An HTTP timeout is not an entitlement denial.
+            unavailable = exc.code >= 500 or exc.code == 408
+            failure = CloudUnreachable(message) if unavailable else ValueError(message)
             failure.status = exc.code
+            failure.no_failover = bool(exc.headers and exc.headers.get('Retry-After'))
             raise failure from None
-        except (error.URLError, TimeoutError, OSError) as exc:
+        except (error.URLError, TimeoutError, OSError, HTTPException) as exc:
             network_failure = exc
             reason = exc.reason if isinstance(exc, error.URLError) else exc
-            if path in AUTH_PATHS and isinstance(reason, ssl.SSLCertVerificationError):
+            if isinstance(reason, ssl.SSLCertVerificationError):
                 message = {
                     9: '云端连接的证书尚未生效，请核对电脑日期和时间。',
                     10: '云端连接的证书已过期，请核对电脑日期和时间。',
                 }.get(getattr(reason, 'verify_code', None), '云端连接的证书校验失败。')
-                raise CloudUnreachable(message) from None
+                failure = CloudUnreachable(message)
+                failure.no_failover = True
+                raise failure from None
             raise CloudUnreachable('无法连接云端服务，请检查网络后重试') from None
         except (UnicodeError, json.JSONDecodeError):
             outcome = 'invalid_json'
@@ -283,7 +366,7 @@ class CloudAccount:
 
     def cli_matches_local_owner(self):
         # Only used for stopping local workers after the plan expires or the service goes offline.
-        path = self.data_dir / 'cli-owner.json'
+        path = self.service_dir / 'cli-owner.json'
         if not path.is_file() or not self.cli_key:
             return False
         owner = json.loads(path.read_text('utf8'))
@@ -302,8 +385,9 @@ class CloudAccount:
             current = (self.mode, key_digest(self.cli_key))
             if not inspect and self._cli_binding == current and time.monotonic() < self._cli_until:
                 return self._cli_grant
-            with ProcessFileLock(self.data_dir / 'cli-owner.lock', timeout=15):
-                owner_path = self.data_dir / 'cli-owner.json'
+            self.service_dir.mkdir(parents=True, exist_ok=True)
+            with ProcessFileLock(self.service_dir / 'cli-owner.lock', timeout=15):
+                owner_path = self.service_dir / 'cli-owner.json'
                 owner = json.loads(owner_path.read_text('utf8')) if owner_path.exists() else {}
                 if owner and not self._same_service(owner['mode']):
                     raise ValueError('ACCOUNT_MISMATCH')
@@ -333,7 +417,7 @@ class CloudAccount:
                     or owner['user_id'] != result['user_id']
                 ):
                     raise ValueError('ACCOUNT_MISMATCH')
-                if owner.get('key_digest') != key_digest(self.cli_key):
+                if owner.get('mode') != self.mode or owner.get('key_digest') != key_digest(self.cli_key):
                     binding = {'mode': self.mode, 'user_id': result['user_id'],
                                'key_digest': key_digest(self.cli_key),
                                'installation_id': installation, 'workspace_id': result['workspace_id']}
@@ -389,7 +473,7 @@ class CloudAccount:
         """
         with self.lock:
             data = self.load()
-            if not self.path.exists() and not self.cli_key:
+            if not self._account_for_read().exists() and not self.cli_key:
                 self.save(data)
             first_start = event_type == 'MANAGER_START' and not data.get(
                 'analytics_first_start_at'
@@ -563,7 +647,7 @@ class CloudAccount:
             return 'api-key:' + key_digest(key)
         with self.lock:
             data = self.load()
-            if not self.path.exists():
+            if not self._account_for_read().exists():
                 # An account that was never saved gets a new installation id
                 # from every load, which would make the cache entry unreachable.
                 # The identity is persisted once, the way analytics does it.
@@ -590,7 +674,7 @@ class CloudAccount:
             return result
         if not self.required:
             return None
-        cache = EntitlementCache(self.data_dir)
+        cache = EntitlementCache(self.service_dir)
         identity = self.entitlement_identity()
         try:
             self.ensure_device()
@@ -868,8 +952,8 @@ class CloudAccount:
     def _sdk_access_token(self, api_key):
         """Exchange a key for one SDK launch, without touching Manager/CLI sessions."""
         # All SDKs publish the same UUID atomically, even on concurrent first runs.
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-        identity = self.data_dir / 'sdk-installation.id'
+        self.service_dir.mkdir(parents=True, exist_ok=True)
+        identity = self.service_dir / 'sdk-installation.id'
         if not identity.exists():
             installation = str(uuid.uuid4())
             tmp = identity.with_suffix('.' + installation + '.tmp')

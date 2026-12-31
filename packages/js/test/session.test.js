@@ -23,7 +23,6 @@ test('the command line is the one the desktop client writes', () => {
     noSandbox: true,
     debug: false,
     extraArgs: ['--window-size=1920,1080'],
-    apiBase: 'https://api.r0browser.com',
     cdpHost: '127.0.0.1',
   });
   assert.deepEqual(command, [
@@ -31,7 +30,6 @@ test('the command line is the one the desktop client writes', () => {
     '--remote-debugging-port=9333',
     '--remote-debugging-address=127.0.0.1',
     '--no-sandbox',
-    '--r0-api-base=https://api.r0browser.com',
     '--fingerprint-config=/profile/fingerprint_config.json',
     '--worker-id=2',
     '--headless=new',
@@ -41,6 +39,20 @@ test('the command line is the one the desktop client writes', () => {
     '--proxy-server=http://127.0.0.1:1080',
     '--window-size=1920,1080',
   ]);
+});
+
+test('the kernel selects the authorization endpoint without a URL switch', () => {
+  const before = process.env.R0_REGION;
+  try {
+    process.env.R0_REGION = 'global';
+    const build = options => buildCommand('/kernel/chrome', 9333, '/profile', options);
+    assert.deepEqual(build({ apiBase: 'https://api.r0browser.dev' }), build({}));
+    assert.throws(() => build({ apiBase: 'https://example.test' }), /R0_REGION/);
+    assert.throws(() => build({ extraArgs: ['--r0-api-base=https://example.test'] }), /r0-api-base/);
+  } finally {
+    if (before === undefined) delete process.env.R0_REGION;
+    else process.env.R0_REGION = before;
+  }
 });
 
 test('the key travels in the environment and never on the command line', () => {

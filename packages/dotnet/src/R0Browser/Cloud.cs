@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
@@ -27,24 +28,85 @@ public sealed class CloudAccount : ICloudAccount
     private const string LocalOrigin = "http://127.0.0.1:8088";
 
     /// <summary>线上服务。</summary>
-    private const string OnlineOrigin = "https://api.r0browser.com";
+    private const string ChinaOrigin = "https://api.r0browser.com";
 
-    internal const string GlobalOrigin = "https://api-global.r0browser.com";
+    internal const string GlobalOrigin = "https://api.r0browser.dev";
+
+    [DllImport("kernel32.dll")]
+    private static extern ushort GetUserDefaultUILanguage();
+
+    internal static bool RegionEligible(string zone, string language)
+    {
+        if (zone is not ("China Standard Time" or "Asia/Shanghai" or "PRC" or "Asia/Chongqing"
+            or "Asia/Chungking" or "Asia/Harbin" or "Asia/Urumqi" or "Asia/Kashgar")) return false;
+        string tag = language.Split('.')[0].Replace('_', '-').ToLowerInvariant();
+        return tag is "zh-cn" or "zh-sg" or "zh-hans" || tag.StartsWith("zh-hans-", StringComparison.Ordinal);
+    }
+
+    private static bool SystemEligible()
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+                return RegionEligible(TimeZoneInfo.Local.Id, CultureInfo.GetCultureInfo(GetUserDefaultUILanguage()).Name);
+            string target = File.ResolveLinkTarget("/etc/localtime", true)?.FullName ?? "";
+            string zone = target.Contains("/zoneinfo/") ? target.Split("/zoneinfo/")[^1]
+                : File.ReadAllText("/etc/timezone").Trim();
+            string language = CultureInfo.CurrentUICulture.Name;
+            if (OperatingSystem.IsLinux())
+            {
+                foreach (string name in new[] { "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG" })
+                {
+                    string? value = Environment.GetEnvironmentVariable(name);
+                    if (string.IsNullOrWhiteSpace(value)) continue;
+                    language = value.Split(':')[0];
+                    break;
+                }
+            }
+            return RegionEligible(zone, language);
+        }
+        catch (Exception) { return false; }
+    }
+
+    private static void RequireChinaRegion()
+    {
+        if (!SystemEligible()) throw new CloudException(
+            "R0_REGION=cn requires a mainland China time zone and Simplified Chinese system language.");
+    }
 
     internal static bool GlobalRegion(string? root = null)
     {
         string? region = Environment.GetEnvironmentVariable("R0_REGION")?.Trim().ToLowerInvariant();
         if (region == "global") return true;
-        if (region == "cn") return false;
+        if (region == "cn") { RequireChinaRegion(); return false; }
         if (!string.IsNullOrEmpty(region)) throw new CloudException("R0_REGION must be cn or global");
         string file = Path.Combine(root ?? Paths.DataRoot(), "cloud-mode.json");
-        if (!File.Exists(file)) return false;
-        return JsonNode.Parse(File.ReadAllText(file))?["mode"]?.ToString() == "global";
+        try
+        {
+            return !File.Exists(file) || JsonNode.Parse(File.ReadAllText(file)) is not JsonObject settings
+                || settings["mode"]?.ToString() is not ("cn" or "online") || !SystemEligible();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return true;
+        }
+    }
+
+    internal static string ServiceOrigin(string? origin)
+    {
+        bool global = GlobalRegion();
+        if (Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+            && uri.Host.TrimEnd('.') is "api.r0browser.com" or "api-global.r0browser.com") RequireChinaRegion();
+        return string.IsNullOrWhiteSpace(origin) ? (global ? GlobalOrigin : ChinaOrigin) : origin!;
     }
 
     internal static string AccountFile(bool global) =>
-        global ? "cloud-account-global.json" : "cloud-account-online.json";
+        global ? Path.Combine("international", "cloud-account-global.json") : "cloud-account-cn.json";
 
+    internal static string AccountForRead(string path) =>
+        Path.GetFileName(path) == AccountFile(false) && !File.Exists(path)
+            ? Path.Combine(Path.GetDirectoryName(path) ?? "", "cloud-account-online.json")
+            : path;
 
     private const string TransportMessage = "无法连接云端服务，请检查网络后重试";
     private const string UnparsableMessage = "云端返回了无法解析的响应";
@@ -117,8 +179,8 @@ public sealed class CloudAccount : ICloudAccount
                         int timeoutMs = 10_000, HttpClient? http = null)
     {
         if (string.IsNullOrWhiteSpace(dataDir)) throw new CloudException("云端账号需要一个数据目录");
-        _dataDir = dataDir;
-        _origin = string.IsNullOrWhiteSpace(origin) ? (GlobalRegion() ? GlobalOrigin : OnlineOrigin) : origin!;
+        _origin = ServiceOrigin(origin);
+        _dataDir = _origin == GlobalOrigin ? Path.Combine(dataDir, "international") : dataDir;
         _path = Path.Combine(dataDir, AccountFile(_origin == GlobalOrigin));
         _persistTokens = persistTokens;
         _readOnly = false;
@@ -135,7 +197,7 @@ public sealed class CloudAccount : ICloudAccount
     /// 连刷新出来的令牌也只留在内存里。只由 <see cref="ManagerAccount"/> 使用。
     /// </summary>
     internal CloudAccount(string dataDir, JsonObject tokens, bool global)
-        : this(dataDir, false, global ? GlobalOrigin : OnlineOrigin, 10_000, null)
+        : this(dataDir, false, global ? GlobalOrigin : ChinaOrigin, 10_000, null)
     {
         _readOnly = true;
         _tokens = tokens;
@@ -253,7 +315,7 @@ public sealed class CloudAccount : ICloudAccount
         {
             ["signed_in"] = signedIn,
             ["required"] = _required,
-            ["mode"] = _origin == GlobalOrigin ? "global" : "online",
+            ["mode"] = _origin == GlobalOrigin ? "global" : "cn",
             ["origin"] = _origin,
             ["switchable"] = false,
         };
@@ -369,7 +431,7 @@ public sealed class CloudAccount : ICloudAccount
         JsonObject? data = null;
         try
         {
-            data = JsonNode.Parse(File.ReadAllText(_path)) as JsonObject;
+            data = JsonNode.Parse(File.ReadAllText(AccountForRead(_path))) as JsonObject;
         }
         catch
         {
@@ -737,7 +799,7 @@ public static class ManagerAccount
     {
         string root = string.IsNullOrWhiteSpace(dataRoot) ? Paths.DataRoot() : dataRoot!;
         bool global = CloudAccount.GlobalRegion(root);
-        string path = Path.Combine(root, CloudAccount.AccountFile(global));
+        string path = CloudAccount.AccountForRead(Path.Combine(root, CloudAccount.AccountFile(global)));
 
         JsonObject? file = null;
         try

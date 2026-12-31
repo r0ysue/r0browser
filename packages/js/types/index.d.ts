@@ -217,6 +217,7 @@ export interface LaunchOptions {
   debug?: boolean;
   noSandbox?: boolean;
   cloud?: boolean;
+  /** @deprecated Only checks the selected service. Use R0_REGION for a temporary preference. */
   apiBase?: string | null;
   /** The kernel binds the loopback interface whatever it is given. */
   cdpHost?: string | null;
@@ -434,6 +435,7 @@ export interface BuildCommandOptions {
   noSandbox?: boolean;
   debug?: boolean;
   extraArgs?: string[];
+  /** @deprecated Only checks the selected service. No URL is passed to the kernel. */
   apiBase?: string;
   cdpHost?: string;
 }

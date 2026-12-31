@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { cliPath } from './runtime.js';
+import { globalRegion } from './paths.js';
 
 // A clean machine must be able to inspect the package without downloading a runtime.
 const args = process.argv.slice(2);
@@ -31,6 +32,14 @@ try {
   } else if (!flags.length || (flags.length === 1 && ['-h', '--help'].includes(flags[0]))) {
     console.log(json ? JSON.stringify({ version, help }) : help);
   } else {
+    // Validate an explicit region before looking for or fetching a CLI.
+    const option = flags.findIndex((arg) => arg === '--region' || arg.startsWith('--region='));
+    const requested = option < 0 ? process.env.R0_REGION
+      : flags[option] === '--region' ? flags[option + 1] : flags[option].slice('--region='.length);
+    if (requested) {
+      globalRegion(undefined, requested);
+      process.env.R0_REGION = requested;
+    }
     const child = spawn(await cliPath(), args, { stdio: 'inherit' });
     child.on('error', fail);
     child.on('exit', (code) => { process.exitCode = code ?? 1; });

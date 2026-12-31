@@ -165,7 +165,7 @@ class NetworkCheckTests(unittest.TestCase):
         log = self.folder / 'auth-network.json'
         row = {
             'operation': 'login',
-            'mode': 'online',
+            'mode': 'cn',
             'path': '/api/v1/client/register',
             'time': self.now.isoformat(),
             'outcome': 'http_error',
@@ -226,7 +226,7 @@ class NetworkCheckTests(unittest.TestCase):
             patch.object(server, 'SHUTTING_DOWN', False),
         ):
             self.assertEqual(post({})[1], 400)
-            server.cloud.mode = 'online'
+            server.cloud.mode = 'cn'
             self.assertEqual(post({}, 'https://other.invalid')[1], 403)
             self.assertEqual(post({'target': 'other.invalid'})[1], 400)
             report.assert_not_called()

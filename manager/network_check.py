@@ -403,7 +403,7 @@ def handshake(tls, result):
 
 
 def check(*, international=False):
-    result = Check(host='api-global.r0browser.com' if international else HOST)
+    result = Check(host='api.r0browser.dev' if international else HOST)
     conn = None
     try:
         conn = open_route(result)
@@ -452,7 +452,7 @@ def check(*, international=False):
     return result
 
 
-def recent_login_failure(log_dir, now, mode='online'):
+def recent_login_failure(log_dir, now, mode='cn'):
     """Show the last actual sign-in separately from the anonymous probe; never echo free text."""
     try:
         with (log_dir / 'auth-network.json').open('rb') as handle:
@@ -464,7 +464,7 @@ def recent_login_failure(log_dir, now, mode='online'):
             if (
                 not isinstance(row, dict)
                 or row.get('operation') != 'login'
-                or row.get('mode') != mode
+                or (row.get('mode') != mode and not (mode == 'cn' and row.get('mode') == 'online'))
             ):
                 continue
             path = row.get('path')
@@ -511,7 +511,7 @@ def manager_report(log_dir: Path, *, international=False):
         raise ValueError('正在检测网络，请稍后重试。')
     try:
         result = check(international=True) if international else check()
-        previous = recent_login_failure(log_dir, result.now, 'global' if international else 'online')
+        previous = recent_login_failure(log_dir, result.now, 'global' if international else 'cn')
         if previous:
             result.notes.append(f'最近一次登录失败（历史记录）    {previous}')
         report = result.report()

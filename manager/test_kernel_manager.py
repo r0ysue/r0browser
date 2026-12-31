@@ -245,15 +245,15 @@ class KernelManagerTests(unittest.TestCase):
 
     def test_download_hosts_must_match_the_selected_service(self):
         domestic = 'https://api.r0browser.com'
-        international = 'https://api-global.r0browser.com'
+        international = 'https://api.r0browser.dev'
         path = f'/software/assets/{ASSET_ID}?e=123&token=redacted'
         cn_url = 'https://download.r0browser.com' + path
-        global_url = 'https://download-global.r0browser.com' + path
+        global_url = 'https://download.r0browser.dev' + path
         self.assertTrue(is_trusted_download_response_url(global_url, international, ASSET_ID))
         self.assertFalse(is_trusted_download_response_url(cn_url, international, ASSET_ID))
         self.assertFalse(is_trusted_download_response_url(global_url, domestic, ASSET_ID))
         self.assertFalse(is_trusted_download_response_url(
-            global_url.replace('.com/', '.com.example/'), international, ASSET_ID
+            global_url.replace('.dev/', '.dev.example/'), international, ASSET_ID
         ))
 
     def test_download_url_validation_rejects_untrusted_redirects(self):

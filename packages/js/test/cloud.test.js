@@ -4,14 +4,29 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import { globalRegion, regionEligible } from '../src/paths.js';
 import { ApiKeyError, CloudAccount, CloudError, cloudLogin } from '../src/index.js';
+
+test('global is the default and only a mainland time zone AND Simplified Chinese qualify', () => {
+  const root = tempDir();
+  assert.equal(globalRegion(root, ''), true);
+  fs.writeFileSync(path.join(root, 'cloud-mode.json'), '{bad');
+  assert.equal(globalRegion(root, ''), true);
+  assert.equal(regionEligible('China Standard Time', 'zh-CN'), true);
+  assert.equal(regionEligible('Asia/Shanghai', 'zh_Hans_CN'), true);
+  assert.equal(regionEligible('Asia/Shanghai', 'en-US'), false);
+  assert.equal(regionEligible('Asia/Shanghai', 'zh-Hant'), false);
+  assert.equal(regionEligible('Asia/Singapore', 'zh-CN'), false);
+  assert.equal(regionEligible('Asia/Taipei', 'zh-CN'), false);
+  assert.equal(regionEligible('Etc/GMT-8', 'zh-CN'), false);
+});
 
 test('R0_REGION selects an isolated global service and rejects unknown regions', () => {
   const prev = process.env.R0_REGION;
   try {
     process.env.R0_REGION = 'global';
     const account = new CloudAccount({ dataDir: os.tmpdir() });
-    assert.equal(account.origin, 'https://api-global.r0browser.com');
+    assert.equal(account.origin, 'https://api.r0browser.dev');
     assert.equal(account.modeInfo().mode, 'global');
     assert.equal(path.basename(account.path), 'cloud-account-global.json');
     process.env.R0_REGION = 'other';
@@ -22,8 +37,28 @@ test('R0_REGION selects an isolated global service and rejects unknown regions',
   }
 });
 
+test('cn reads a legacy account but only writes the cn file', () => {
+  const dataDir = tempDir();
+  fs.writeFileSync(path.join(dataDir, 'cloud-account-online.json'), '{"installation_id":"old"}');
+  const account = new CloudAccount({ dataDir, origin: 'https://cloud.test' });
+  assert.equal(account.modeInfo().mode, 'cn');
+  assert.equal(account.load().installation_id, 'old');
+  account.save({ installation_id: 'new' });
+  assert.equal(path.basename(account.path), 'cloud-account-cn.json');
+  assert.equal(account.load().installation_id, 'new');
+});
+
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'r0-cloud-'));
+}
+
+function selectInternational(t) {
+  const previous = process.env.R0_REGION;
+  t.after(() => {
+    if (previous === undefined) delete process.env.R0_REGION;
+    else process.env.R0_REGION = previous;
+  });
+  process.env.R0_REGION = 'global';
 }
 
 /** A fetch that answers from a table of handlers, and records every call. */
@@ -306,7 +341,8 @@ test('a failure without a body keeps the generic message', async () => {
   });
 });
 
-test('the tokens stay out of the file unless they were asked for', async () => {
+test('the tokens stay out of the file unless they were asked for', async (t) => {
+  selectInternational(t);
   const dataDir = tempDir();
   const routes = {
     'auth/login': () => ({ body: TOKENS }),
@@ -315,7 +351,7 @@ test('the tokens stay out of the file unless they were asked for', async () => {
   };
   const memory = new CloudAccount({ dataDir, fetchImpl: fakeFetch(routes) });
   await memory.login({ email: 'a@b.c', password: 'secret' });
-  const onDisk = JSON.parse(fs.readFileSync(path.join(dataDir, 'cloud-account-online.json'), 'utf8'));
+  const onDisk = JSON.parse(fs.readFileSync(path.join(dataDir, 'international', 'cloud-account-global.json'), 'utf8'));
   assert.equal(onDisk.tokens, undefined);
   assert.equal(typeof onDisk.installation_id, 'string');
 
@@ -325,7 +361,7 @@ test('the tokens stay out of the file unless they were asked for', async () => {
     persistTokens: true,
   });
   await persisted.login({ email: 'a@b.c', password: 'secret' });
-  const again = JSON.parse(fs.readFileSync(path.join(dataDir, 'cloud-account-online.json'), 'utf8'));
+  const again = JSON.parse(fs.readFileSync(path.join(dataDir, 'international', 'cloud-account-global.json'), 'utf8'));
   assert.deepEqual(again.tokens, DEVICE);
   const reopened = new CloudAccount({ dataDir, persistTokens: true, fetchImpl: fakeFetch({}) });
   assert.deepEqual(reopened.tokens, DEVICE);
@@ -352,7 +388,8 @@ test('cloudLogin reports a refused sign in as an api key error', async () => {
   );
 });
 
-test('cloudLogin returns an account that already holds its tokens', async () => {
+test('cloudLogin returns an account that already holds its tokens', async (t) => {
+  selectInternational(t);
   const directory = tempDir();
   const account = await cloudLogin({
     email: 'a@b.c',
@@ -365,7 +402,7 @@ test('cloudLogin returns an account that already holds its tokens', async () => 
     }),
   });
   assert.deepEqual(account.tokens, DEVICE);
-  assert.equal(fs.existsSync(path.join(directory, 'cloud-account-online.json')), true);
+  assert.equal(fs.existsSync(path.join(directory, 'international', 'cloud-account-global.json')), true);
 });
 
 test('the offline mode refuses to reveal a key', async () => {

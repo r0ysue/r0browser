@@ -224,7 +224,6 @@ def migrate_legacy_data():
 
 migrate_legacy_data()
 DATA.mkdir(parents=True, exist_ok=True)
-DB = DATA / 'manager.sqlite3'
 FALLBACK_KERNEL_VERSION = '154.0.8033.0'
 LEGACY_KERNEL_ROOTS = (ROOT / 'browser-local',)
 ACTIVE = ('starting', 'running', 'stopping')
@@ -501,14 +500,15 @@ def kernel_api_key_env(env):
     return env
 
 
-def db():
-    con = sqlite3.connect(DB, timeout=15)
+def db(database=None):
+    con = sqlite3.connect(database or DB, timeout=15)
     con.row_factory = sqlite3.Row
     return con
 
 
-def init():
-    with db() as c:
+def init(database=None):
+    (database or DB).parent.mkdir(parents=True, exist_ok=True)
+    with (db(database) if database else db()) as c:
         c.execute('PRAGMA journal_mode=WAL')
         c.execute(
             'CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY, config TEXT NOT NULL, status TEXT NOT NULL DEFAULT "stopped", heartbeat REAL DEFAULT 0, cdp TEXT DEFAULT "", error TEXT DEFAULT "", created REAL NOT NULL, last_open REAL DEFAULT 0)'
@@ -656,6 +656,25 @@ def configure_control_token():
 
 
 cloud = CloudAccount(DATA, crypt, online_only=PACKAGED)
+DB = cloud.service_dir / 'manager.sqlite3'
+
+
+def switch_region(mode):
+    global DB
+    with cloud.lock:
+        if mode != cloud.mode:
+            cloud.validate_mode(mode)
+            # Prepare the target before committing the setting. A failed DB
+            # migration must leave the active account and workspace together.
+            target = cloud.directory_for(mode) / 'manager.sqlite3'
+            init(target)
+            result = cloud.set_mode(mode)
+            DB = target
+            configure_api_key('')
+            return result
+        return cloud.set_mode(mode)
+
+
 # Initialized only after deciding whether this is the main server or a worker.
 kernels = None
 
@@ -756,7 +775,7 @@ def save_check_screenshot(session_id, name, pid, output_dir=''):
         data = capture_check_screenshot(session_id, full_page)
         if not data:
             continue
-        target = Path(output_dir) if output_dir else DATA / 'env-checks' / pid
+        target = Path(output_dir) if output_dir else DB.parent / 'env-checks' / pid
         try:
             target.mkdir(parents=True, exist_ok=True)
             path = target / f'{name.lower()}.png'
@@ -1761,7 +1780,7 @@ def normalize_fingerprint_config(value, required=True):
 
 
 def fingerprint_config_path(pid):
-    return DATA / 'profiles' / pid / 'fingerprint_config.json'
+    return DB.parent / 'profiles' / pid / 'fingerprint_config.json'
 
 
 def write_fingerprint_config(pid, config):
@@ -2915,6 +2934,9 @@ def action(pid, op, body, *, open_url=None, open_headless=False):
                 _R0_OPEN_URL=open_url or '',
                 _R0_OPEN_HEADLESS='1' if open_headless else '',
             )
+            # Only inherit an explicit CLI/environment preference. The kernel
+            # reads the saved choice itself and checks the real OS settings.
+            cloud.check_launch_region()
             preflight_stage = 'spawning_worker'
             # The worker keeps this stream for its whole life, and the stream
             # keeps its own file position. It therefore goes to the native log
@@ -4765,7 +4787,7 @@ async def worker(pid):
 
     started_at = time.time()
     started_monotonic = time.monotonic()
-    profile_dir = DATA / 'profiles' / pid
+    profile_dir = DB.parent / 'profiles' / pid
     cfg = {}
     kernel = {}
     context = None
@@ -5568,7 +5590,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({'error': str(exc)}, 400)
         if self.path == '/api/cloud/plans':
             try:
-                return self.reply(cloud.http('public/plans'))
+                return self.reply(cloud.public_plans())
             except ValueError as exc:
                 return self.reply({'error': str(exc)}, 400)
         if self.path == '/api/cloud/api-key':
@@ -5676,7 +5698,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('请求格式错误')
                 if cloud.mode == 'global':
                     return self.reply(network_report(DATA / 'logs', international=True))
-                if cloud.mode != 'online':
+                if cloud.mode != 'cn':
                     raise ValueError('本地模式无需检测云端网络。')
                 return self.reply(network_report(DATA / 'logs'))
             if self.path == '/api/manager/shutdown':
@@ -5772,7 +5794,7 @@ class Handler(BaseHTTPRequestHandler):
                     for p in listing()['profiles']
                 ):
                     raise ValueError('请先关闭正在运行的浏览器环境，再切换服务模式')
-                return self.reply(cloud.set_mode(body.get('mode')))
+                return self.reply(switch_region(body.get('mode')))
             if self.path in (
                 '/api/cloud/expansions/quote',
                 '/api/cloud/expansions/orders',

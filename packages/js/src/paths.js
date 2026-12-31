@@ -5,6 +5,7 @@
  * same release catalogue are used by both.
  */
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -42,18 +43,67 @@ export function defaultRoamingData() {
 export const ROAMING_DATA = path.resolve(defaultRoamingData());
 const DATA_OVERRIDE = String(process.env.CLEARCOTE_MANAGER_DATA || '').trim();
 export const DATA = path.resolve(DATA_OVERRIDE || path.join(ROAMING_DATA, 'r0browser'));
-/** Follow the installed Manager's region unless a script explicitly chooses one. */
-export function globalRegion() {
-  const region = (process.env.R0_REGION || '').trim().toLowerCase();
-  if (region === 'global') return true;
-  if (region === 'cn') return false;
-  if (region) throw new Error('R0_REGION must be cn or global');
+const mainlandZones = new Set([
+  'China Standard Time', 'Asia/Shanghai', 'PRC', 'Asia/Chongqing',
+  'Asia/Chungking', 'Asia/Harbin', 'Asia/Urumqi', 'Asia/Kashgar',
+]);
+
+export function regionEligible(zone, language) {
+  const tag = language.split('.')[0].replaceAll('_', '-').toLowerCase();
+  return mainlandZones.has(zone) &&
+    (['zh-cn', 'zh-sg', 'zh-hans'].includes(tag) || tag.startsWith('zh-hans-'));
+}
+
+function systemEligible() {
+  // Intl's locale can be a regional format instead of the UI language.
+  // Only start an OS probe when a domestic selection actually needs it.
+  const options = { encoding: 'utf8', timeout: 5000, windowsHide: true };
   try {
-    return JSON.parse(fs.readFileSync(path.join(DATA, 'cloud-mode.json'), 'utf8')).mode === 'global';
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
+    if (IS_WINDOWS) {
+      const ps = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+      const [zone, language] = execFileSync(ps, [
+        '-NoProfile', '-NonInteractive', '-Command',
+        '[TimeZoneInfo]::Local.Id; (Get-UICulture).Name',
+      ], options).trim().split(/\r?\n/);
+      return regionEligible(zone, language);
+    }
+    const target = fs.realpathSync('/etc/localtime');
+    const zone = target.includes('/zoneinfo/') ? target.split('/zoneinfo/').pop()
+      : fs.readFileSync('/etc/timezone', 'utf8').trim();
+    const lang = IS_MACOS
+      ? execFileSync('/usr/bin/defaults', ['read', '-g', 'AppleLanguages'], options).match(/[\w-]+/)[0]
+      : (process.env.LANGUAGE || process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '').split(':')[0];
+    return regionEligible(zone, lang);
+  } catch {
+    return false;
   }
+}
+
+export function globalRegion(root = DATA, region = process.env.R0_REGION) {
+  const requested = (region || '').trim().toLowerCase();
+  if (requested === 'global') return true;
+  if (requested === 'cn') {
+    if (!systemEligible()) throw new Error('R0_REGION=cn requires a mainland China time zone and Simplified Chinese system language.');
+    return false;
+  }
+  if (requested) throw new Error('R0_REGION must be cn or global');
+  try {
+    const settings = JSON.parse(fs.readFileSync(path.join(root, 'cloud-mode.json'), 'utf8'));
+    // Older preferences are read-only aliases. All new settings use cn.
+    return !['cn', 'online'].includes(settings?.mode) || !systemEligible();
+  } catch {
+    return true;
+  }
+}
+
+export function serviceOrigin(override) {
+  const global = globalRegion();
+  if (override) {
+    const host = new URL(override).hostname.replace(/\.$/, '');
+    if (host === 'api.r0browser.com' || host === 'api-global.r0browser.com') globalRegion(DATA, 'cn');
+    return override;
+  }
+  return global ? 'https://api.r0browser.dev' : 'https://api.r0browser.com';
 }
 
 export const KERNEL_INSTALL_ROOT = path.resolve(

@@ -122,7 +122,7 @@ class AuthNetworkLog:
             value = {}
         # Earlier versions stored a plain list of the same sanitized records.
         if isinstance(value, list):
-            return {
+            value = {
                 'records': [
                     {**record, 'record_id': uuid4().hex}
                     for record in value[-MAX_RECORDS:] if isinstance(record, dict)
@@ -134,6 +134,18 @@ class AuthNetworkLog:
             and isinstance(value.get('records'), list)
             and isinstance(value.get('batches'), dict)
         ):
+            # Preserve pending report IDs across the region rename.
+            batches = value['batches']
+            if 'online' in batches and 'cn' not in batches:
+                batches['cn'] = batches.pop('online')
+            for record in value['records']:
+                if isinstance(record, dict) and record.get('mode') == 'online':
+                    record['mode'] = 'cn'
+            batch = batches.get('cn')
+            if isinstance(batch, dict) and isinstance(batch.get('body'), dict):
+                for record in batch['body'].get('records', []):
+                    if isinstance(record, dict) and record.get('mode') == 'online':
+                        record['mode'] = 'cn'
             return value
         return {'records': [], 'batches': {}}
 

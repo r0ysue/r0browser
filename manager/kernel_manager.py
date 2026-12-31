@@ -277,8 +277,8 @@ def is_trusted_download_response_url(url, api_origin, asset_id):
     return (
         _same_origin(
             parsed,
-            'https://download-global.r0browser.com'
-            if api_origin == 'https://api-global.r0browser.com'
+            'https://download.r0browser.dev'
+            if api_origin == 'https://api.r0browser.dev'
             else TRUSTED_DOWNLOAD_ORIGIN,
         )
         and parsed.path == f'/software/assets/{asset_id}'

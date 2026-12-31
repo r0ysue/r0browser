@@ -96,6 +96,7 @@ public sealed class LaunchOptions
 
     public bool Cloud { get; set; } = true;
 
+    /// <summary>Legacy check of the selected service. Use R0_REGION for a temporary preference.</summary>
     public string? ApiBase { get; set; }
 
     /// <summary>The kernel binds the loopback interface whatever it is given.</summary>
@@ -169,6 +170,7 @@ public sealed class CommandOptions
 
     public List<string> ExtraArgs { get; set; } = new List<string>();
 
+    /// <summary>Checks the selected service only. No URL is passed to the kernel.</summary>
     public string ApiBase { get; set; } = string.Empty;
 
     public string CdpHost { get; set; } = "127.0.0.1";
@@ -468,7 +470,8 @@ public sealed class Session
         };
         if (options.NoSandbox) command.Add("--no-sandbox");
         if (options.Debug) command.AddRange(new[] { "--enable-logging=stderr", "--log-level=0", "--v=1" });
-        if (options.ApiBase.Length > 0) command.Add($"--r0-api-base={options.ApiBase}");
+        if (!string.IsNullOrEmpty(options.ApiBase) && options.ApiBase.TrimEnd('/') != CloudAccount.ServiceOrigin(null))
+            throw new ArgumentException("ApiBase cannot override the kernel region. Set R0_REGION instead.");
         if (!string.IsNullOrEmpty(options.FingerprintConfigPath))
         {
             command.Add($"--fingerprint-config={options.FingerprintConfigPath}");
@@ -479,7 +482,12 @@ public sealed class Session
         command.Add("--no-first-run");
         command.Add("--no-default-browser-check");
         if (options.Proxy.Length > 0) command.Add($"--proxy-server={options.Proxy}");
-        foreach (string argument in options.ExtraArgs) command.Add(argument);
+        foreach (string argument in options.ExtraArgs)
+        {
+            if (argument.Split('=')[0].Trim().TrimStart('-', '/').Equals("r0-api-base", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("The kernel selects its own API endpoint. Remove --r0-api-base.");
+            command.Add(argument);
+        }
         return command;
     }
 
