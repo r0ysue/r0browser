@@ -40,6 +40,8 @@ Open the [R0Browser CLI page](https://www.r0browser.dev/cli) in a profile called
 
 ## CLI quick start
 
+For a Linux AMD64 browser with Playwright and the CLI, see the [Docker guide](docker/README.md).
+
 ### 1. Install and check the CLI
 
 In an active **Python 3.11+ virtual environment**, install the [CLI and Python SDK](https://pypi.org/project/r0browser/) together.

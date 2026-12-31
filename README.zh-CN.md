@@ -42,6 +42,8 @@
 
 ## CLI 快速上手
 
+在 Linux AMD64 容器中运行浏览器、Playwright 和 CLI，请参阅 [Docker 使用说明](docker/README.md)。
+
 ### 1. 安装并自检
 
 在已激活的 **Python 3.11+ 虚拟环境**中运行以下命令，同时安装 [CLI 和 Python SDK](https://pypi.org/project/r0browser/)。

@@ -59,6 +59,9 @@ def load(path):
 
 def check_versions():
     version = tomllib.loads((ROOT / 'pyproject.toml').read_text('utf-8'))['project']['version']
+    dockerfile = (ROOT / 'docker/Dockerfile').read_text('utf-8')
+    if f'org.opencontainers.image.version="{version}"' not in dockerfile:
+        raise SystemExit(f'Docker image version must match SDK {version}.')
     desktop = (ROOT / 'VERSION').read_text().strip()
     for folder, expected in [(ROOT / 'manager', desktop), (JS, version)]:
         lock = load(folder / 'package-lock.json')
