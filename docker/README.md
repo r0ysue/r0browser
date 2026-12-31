@@ -43,7 +43,7 @@ docker run --rm --name r0browser \
 
 ## 从源码构建
 
-在 `r0browser` 仓库根目录运行。构建时需要访问 Docker Hub、Debian、PyPI 和内核发布服务。
+在 `r0browser` 仓库根目录运行。构建时需要访问 Docker Hub、Debian、PyPI 和 `api.r0browser.com` 的公开内核目录。镜像构建只下载公开内核，不写入账号或运行时区域设置。
 
 ```bash
 docker buildx build --platform linux/amd64 \

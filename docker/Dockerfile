@@ -80,8 +80,27 @@ RUN pip install --no-cache-dir /wheels/*.whl && rm -rf /wheels
 # account is needed here. The manager's own downloader is used because it
 # downloads in segments, resumes and verifies the SHA-256; a plain single
 # request to the same address gets cut off by the CDN.
+# Build from the public kernel catalogue, independent of the runner's locale.
+# No customer credentials or runtime region preferences are used or saved.
+RUN python - <<'PY'
+import json
+from urllib.request import urlopen
+from r0browser.launcher import resolve_kernel
+
+class PublicCatalog:
+    origin = "https://api.r0browser.com"
+
+    def __init__(self):
+        with urlopen(self.origin + "/api/v1/public/releases", timeout=60) as response:
+            self.rows = json.load(response)
+
+    def releases(self):
+        return self.rows
+
+print(resolve_kernel(download=True, account=PublicCatalog()))
+PY
+
 RUN set -eux; \
-    python -c "from r0browser.launcher import resolve_kernel; print(resolve_kernel(download=True))"; \
     kernel="$(python -c 'from r0browser.launcher import resolve_kernel; print(resolve_kernel(download=False)[0])')"; \
     echo "kernel: ${kernel}"; \
     if ldd "${kernel}" | grep 'not found'; then \
