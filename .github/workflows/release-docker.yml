@@ -1,6 +1,8 @@
 name: Release Docker
 
 on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       publish:
@@ -11,20 +13,36 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: docker-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   docker:
+    if: >-
+      github.repository == 'r0ysue/r0browser' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.created && !github.event.deleted && !github.event.forced))
+    env:
+      PUBLISH: ${{ vars.R0_RELEASE_ENABLED == 'true' && github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-      - run: python scripts/release.py version
+      - name: Validate SDK version and release tag
+        run: python scripts/release.py version
+      - name: Check publishing configuration
+        if: (github.event_name == 'push' || inputs.publish) && env.PUBLISH != 'true'
+        run: |
+          echo "::error::Publishing requires a version tag and R0_RELEASE_ENABLED=true."
+          exit 1
       - run: python -m unittest discover -s tests -p 'test_docker_browser.py'
       - uses: docker/setup-buildx-action@v3
       - name: Build from this checkout
@@ -39,27 +57,29 @@ jobs:
           print('r0browser', r0browser.__version__)
           "
       - name: Login to Docker Hub
-        if: github.event_name == 'workflow_dispatch' && inputs.publish && vars.R0_RELEASE_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
+        if: env.PUBLISH == 'true' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Login to GitHub Container Registry
-        if: github.event_name == 'workflow_dispatch' && inputs.publish && vars.R0_RELEASE_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
+      - name: Push the tested image to Docker Hub
+        if: env.PUBLISH == 'true'
+        run: |
+          for tag in "${GITHUB_REF_NAME#v}" latest; do
+            docker tag r0browser:check "r0ysue/r0browser:$tag"
+            docker push "r0ysue/r0browser:$tag"
+          done
+      - name: Login to GitHub Container Registry for manual releases
+        if: env.PUBLISH == 'true' && github.event_name == 'workflow_dispatch'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push only the tested image
-        if: github.event_name == 'workflow_dispatch' && inputs.publish && vars.R0_RELEASE_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
+      - name: Push the tested image to GHCR
+        if: env.PUBLISH == 'true' && github.event_name == 'workflow_dispatch'
         run: |
-          VERSION="${RELEASE_TAG#v}"
-          for repo in r0ysue/r0browser "ghcr.io/${GITHUB_REPOSITORY,,}"; do
-            for tag in "$VERSION" latest; do
-              docker tag r0browser:check "$repo:$tag"
-              docker push "$repo:$tag"
-            done
+          for tag in "${GITHUB_REF_NAME#v}" latest; do
+            docker tag r0browser:check "ghcr.io/${GITHUB_REPOSITORY,,}:$tag"
+            docker push "ghcr.io/${GITHUB_REPOSITORY,,}:$tag"
           done

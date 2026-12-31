@@ -6,7 +6,9 @@
 
 从源码构建时先执行下方的[构建命令](#从源码构建)。镜像使用本仓库的 Manager 运行时和 Python CLI，不需要总仓库。镜像默认运行无头浏览器，不提供 Manager 图形界面。
 
-发布前运行 `python scripts/release.py version`。GitHub Actions 的 **Release Docker** 支持手动试构建。发布时选择与 SDK 一致的 `vX.Y.Z` 标签，勾选 `publish`，并在本仓库配置变量 `R0_RELEASE_ENABLED=true` 和密钥 `DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`。验证通过后推送到 Docker Hub 和 `ghcr.io/r0ysue/r0browser`。
+同步更新 SDK 版本与 `docker/Dockerfile` 的版本标签后，运行 `python scripts/release.py version`。首次推送正式 SDK 标签 `vX.Y.Z` 时，**Release Docker** 独立构建并验证 Linux AMD64 镜像，随后推送到 Docker Hub 的 `r0ysue/r0browser:X.Y.Z` 和 `r0ysue/r0browser:latest`。普通分支、预发布标签和 Manager 标签不会自动发布。
+
+仓库需配置 Actions 变量 `R0_RELEASE_ENABLED=true` 和密钥 `DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`（仓库读写权限）。令牌到期前请更新密钥。在 `main` 手动运行并保持 `publish` 未选中，可验证构建及 Docker Hub 登录，不会推送。手动选择正式版本标签并勾选 `publish` 会同时发布到 Docker Hub 和 `ghcr.io/r0ysue/r0browser`，并更新两个仓库的 `latest`。
 
 ## 在本机验证
 
