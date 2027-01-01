@@ -10,7 +10,28 @@ export const authCommands = {
 export type Topic = { title: string; body: string; examples: string[] };
 export type Chapter = { id: string; title: string; items: Topic[] };
 
-export function chapters(english: boolean, platform: Platform, agentPrompt: string): Chapter[] {
+export const dockerRepository = "r0ysue/r0browser";
+const image = dockerRepository + ":latest";
+
+export function dockerCommands(international: boolean) {
+  const run = (command = "") =>
+    international
+      ? `-e R0_REGION=global ${image}${command ? " " + command : ""}`
+      : `-e R0_REGION=cn -e LANGUAGE=zh_CN ${image} sh -c "ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && exec r0browser-entrypoint${command ? " " + command : ""}"`;
+  return {
+    build: `docker buildx build --platform linux/amd64 -f docker/Dockerfile --load -t ${image} https://github.com/r0ysue/r0browser.git#main`,
+    test: `docker run --rm -it ${run("r0btest https://example.com")}`,
+    service: `docker run --rm --name r0browser -p 127.0.0.1:9222:9222 -e R0_API_KEY ${run()}`,
+  };
+}
+
+export function chapters(
+  english: boolean,
+  platform: Platform,
+  agentPrompt: string,
+  international: boolean,
+): Chapter[] {
+  const docker = dockerCommands(international);
   const linux = platform === "linux";
   const portable = platform === "windows";
   const tr = (zh: string, en: string) => (english ? en : zh);
@@ -61,6 +82,84 @@ export function chapters(english: boolean, platform: Platform, agentPrompt: stri
           "End CLI tasks first. Run the verified installer to update, or extract a portable release into a new directory and switch paths. Preserve profile data and kernels shared with the manager.",
         ),
       ),
+    ),
+    chapter(
+      "docker",
+      tr("用 Docker 运行", "Run with Docker"),
+      {
+        title: tr("准备 Linux x64 镜像", "Get the Linux x64 image"),
+        body: tr(
+          "在 Linux 或 WSL2 的 Bash 终端中运行以下命令，需有 Docker 权限。镜像内置浏览器内核、CLI、Python SDK 和 Playwright，默认无头运行。先尝试拉取镜像。如果出现 manifest unknown 或找不到标签，改用第二条命令从源码构建同名镜像。两种方式任选一种。",
+          "Use Bash on Linux or WSL2 with access to Docker. The image includes the browser engine, CLI, Python SDK and Playwright. It runs headless by default. Try pulling the image first. If the tag is missing or Docker reports manifest unknown, use the second command to build the same image from source instead.",
+        ),
+        examples: [`docker pull ${image}`, docker.build],
+      },
+      {
+        title: tr("检查 CLI 并试跑网页", "Check the CLI and test a page"),
+        body:
+          tr(
+            "第一条命令离线打印 CLI 版本，无需密钥。第二条命令需要联网。按提示输入 API Key，或直接按回车再输入邮箱和密码。r0btest 会打开示例网页，打印内核版本、验证结果和页面标题，然后退出。",
+            "The first command prints the CLI version offline without a key. The second needs internet access. Enter your API key at the prompt, or press Enter and sign in with email and password. r0btest opens a sample page, prints the engine version, verification result and page title, then exits.",
+          ) +
+          " " +
+          (international
+            ? tr("请使用国际站凭据。", "Use international site credentials.")
+            : tr(
+                "请使用国内站凭据。命令会将容器设为简体中文和上海时区。",
+                "Use China site credentials. The command sets Simplified Chinese and Shanghai time inside the container.",
+              )),
+        examples: [`docker run --rm --network=none ${image} r0browser --version`, docker.test],
+      },
+      {
+        title: tr("启动常驻浏览器服务", "Start the browser service"),
+        body: tr(
+          "在同一个 Bash 终端依次执行。第一条命令会隐藏密钥输入。第二条在前台启动容器，看到 r0browser is up 后保持终端打开。Docker 管理员可以查看容器环境变量，请使用可信主机。CDP 可完全控制浏览器，仅将端口绑定到 127.0.0.1。",
+          "Run both commands in the same Bash terminal. The first masks your key as you type. The second starts the container in the foreground. Leave it running when you see r0browser is up. Use a trusted host because Docker administrators can inspect environment variables. Keep the port bound to 127.0.0.1 because CDP grants full browser control.",
+        ),
+        examples: [
+          'read -rsp "R0_API_KEY: " R0_API_KEY && export R0_API_KEY && echo',
+          docker.service,
+        ],
+      },
+      {
+        title: tr("用 Playwright 连接 CDP", "Connect Playwright over CDP"),
+        body: tr(
+          "在运行 Docker 的主机上另开一个 Bash 终端。先检查调试端口，再在已激活的 Python 虚拟环境中安装 Playwright 并运行示例。看到 Example Domain 表示连接成功。脚本只关闭示例标签页。",
+          "Open another Bash terminal on the Docker host. Check the debugging endpoint, then install Playwright in an active Python virtual environment and run the example. Look for Example Domain in the output. The script closes only the test tab.",
+        ),
+        examples: [
+          "curl -fsS http://127.0.0.1:9222/json/version",
+          "python -m pip install playwright",
+          `python - <<'PY'
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    page = browser.contexts[0].new_page()
+    try:
+        page.goto("https://example.com")
+        print(page.title())
+    finally:
+        page.close()
+PY`,
+        ],
+      },
+      {
+        title: tr("停止容器并清理密钥", "Stop the container and clear the key"),
+        body: tr(
+          "在第二个终端停止容器。--rm 会在退出后删除容器，保留本地镜像。回到第一个终端执行 unset，清除本次设置的密钥。连接数可能要等租约到期才会更新。",
+          "Stop the container from the second terminal. The --rm option removes it on exit and keeps the local image. Return to the first terminal to unset the key. The connection count may take until lease expiry to update.",
+        ),
+        examples: ["docker stop -t 25 r0browser", "unset R0_API_KEY"],
+      },
+      {
+        title: tr("调整语言、时区和端口", "Change the language, time zone or port"),
+        body: tr(
+          "仅提供 API Key 时，浏览器使用本地 Linux 模板，默认时区为 Asia/Shanghai。可在启动命令的 -e R0_API_KEY 后追加 -e R0BROWSER_TIMEZONE=Europe/Paris -e R0BROWSER_LANGUAGE=fr-FR。若端口已占用，将映射改为 127.0.0.1:9223:9222，并将宿主机连接地址的端口改为 9223。",
+          "With just an API key, the browser uses a local Linux template and defaults to Asia/Shanghai. To customize it, add -e R0BROWSER_TIMEZONE=Europe/Paris -e R0BROWSER_LANGUAGE=fr-FR after -e R0_API_KEY. If the port is busy, map 127.0.0.1:9223:9222 and use port 9223 in both host URLs.",
+        ),
+        examples: [],
+      },
     ),
     chapter(
       "auth",

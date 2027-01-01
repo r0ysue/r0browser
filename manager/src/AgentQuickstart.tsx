@@ -1,4 +1,4 @@
-import { useWebsite } from "./region";
+import { useInternational, useWebsite } from "./region";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, BookOpen, Check, Clipboard, Rocket, X } from "lucide-react";
 import { dateLocale, t } from "./i18n";
@@ -46,6 +46,7 @@ function GuideDialog({
   close: () => void;
 }) {
   const website = useWebsite();
+  const international = useInternational();
   const [platform, setPlatform] = useState(initial);
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -69,6 +70,7 @@ function GuideDialog({
       </div>
       <div className="cli-guide-scroll">
         <CliManual
+          international={international}
           english={dateLocale() === "en-US"}
           platform={platform}
           onPlatformChange={setPlatform}

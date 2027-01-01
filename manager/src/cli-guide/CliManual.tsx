@@ -5,6 +5,7 @@ import { chapters, type Platform } from "./manual";
 import "./cli-manual.css";
 
 type Props = {
+  international: boolean;
   english: boolean;
   platform: Platform;
   onPlatformChange: (platform: Platform) => void;
@@ -49,6 +50,7 @@ function Example({ value, english }: { value: string; english: boolean }) {
 
 export default function CliManual({
   english,
+  international,
   platform,
   onPlatformChange,
   agentPrompt,
@@ -62,8 +64,8 @@ export default function CliManual({
   const content = useRef<HTMLDivElement>(null);
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const guide = useMemo(
-    () => chapters(english, platform, agentPrompt),
-    [english, platform, agentPrompt],
+    () => chapters(english, platform, agentPrompt, international),
+    [english, platform, agentPrompt, international],
   );
   const sections = guide
     .map((chapter, index) => ({
